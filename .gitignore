@@ -66,3 +66,13 @@ app.*.map.json
 
 # IDE
 .vscode/
+
+
+# Python environment
+venv/
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
