@@ -1,9 +1,20 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+secrets/
+
 # Miscellaneous
 *.class
 *.log
-*.pyc
 *.swp
-.DS_Store
+*.swo
+*~
 .atom/
 .build/
 .buildlog/
@@ -12,67 +23,86 @@
 .swiftpm/
 migrate_working_dir/
 
-# IntelliJ related
+# OS-generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# IDE & editor configuration
+.idea/
+.vscode/
 *.iml
 *.ipr
 *.iws
-.idea/
+*.sublime-workspace
+*.sublime-project
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
-
-# Flutter/Dart/Pub related
+# Flutter / Dart / Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id
-.dart_tool/
-.flutter-plugins-dependencies
-.pub-cache/
-.pub/
-/build/
-/coverage/
+**/.dart_tool/
+**/.flutter-plugins-dependencies
+**/.pub-cache/
+**/.pub/
+**/.widget_preview/
+**/build/
+**/coverage/
+frontend/.packages
+frontend/pubspec.overrides.yaml
 
-# Symbolication related
+# Symbolication & obfuscation related
 app.*.symbols
-
-# Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
+# Android build artifacts & local config
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+**/android/local.properties
+**/android/key.properties
+**/android/.gradle/
 
-# Widget Preview related
-.widget_preview/
-# Environment variables and secrets
-.env
-.env.*
-!.env.example
+# iOS & macOS generated files
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/macos/Pods/
+**/macos/Flutter/ephemeral/
 
-# Android local configuration
-/android/local.properties
-/android/key.properties
+# Linux & Windows generated files
+**/linux/flutter/ephemeral/
+**/windows/flutter/ephemeral/
 
-# iOS dependencies and generated files
-/ios/Pods/
-/ios/.symlinks/
-/ios/Flutter/Generated.xcconfig
-/ios/Flutter/flutter_export_environment.sh
-
-# macOS generated files
-/macos/Pods/
-
-# IDE
-.vscode/
-
-
-# Python environment
+# Python virtual environments
 venv/
-.env
+.venv/
+env/
+ENV/
+**/venv/
+**/.venv/
 
-# Python cache
+# Python cache & build artifacts
 __pycache__/
-*.pyc
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak

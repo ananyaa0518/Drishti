@@ -1,6 +1,6 @@
 
 from fastapi import APIRouter, HTTPException
-from app.database.supabase import supabase
+from app.db.supabase import supabase
 
 router = APIRouter()
 
