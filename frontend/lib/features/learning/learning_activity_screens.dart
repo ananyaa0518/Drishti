@@ -7,6 +7,7 @@ import '../../data/models/lesson_content.dart';
 import '../../data/repositories/drishti_scope.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
+import '../tutor/tutor_models.dart';
 import 'simulation_engine.dart';
 
 /// A. LISTEN MODE
@@ -222,7 +223,21 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: AppConstants.spaceLg),
+          const SizedBox(height: AppConstants.spaceMd),
+          AccessibleButton(
+            label: 'Ask AI Tutor',
+            icon: Icons.record_voice_over,
+            outlined: true,
+            onPressed: () => context.pushNamed(
+              'tutor',
+              extra: TutorContext(
+                lessonId: widget.lessonId,
+                learningMode: 'listen',
+                sectionIndex: _sectionIndex,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppConstants.spaceSm),
           AccessibleButton(
             label: 'Return to Mode Selection',
             icon: Icons.grid_view,
@@ -492,7 +507,22 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
               },
             ),
           ],
-          const SizedBox(height: AppConstants.spaceLg),
+          const SizedBox(height: AppConstants.spaceMd),
+          AccessibleButton(
+            label: 'Ask AI Tutor',
+            icon: Icons.record_voice_over,
+            outlined: true,
+            onPressed: () => context.pushNamed(
+              'tutor',
+              extra: TutorContext(
+                lessonId: widget.lessonId,
+                learningMode: 'explore',
+                sectionIndex: engine.currentIndex,
+                simulationStageId: engine.currentStage.id,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppConstants.spaceSm),
           AccessibleButton(
             label: 'Return to Mode Selection',
             icon: Icons.grid_view,
@@ -693,7 +723,21 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: AppConstants.spaceLg),
+          const SizedBox(height: AppConstants.spaceMd),
+          AccessibleButton(
+            label: 'Ask AI Tutor',
+            icon: Icons.record_voice_over,
+            outlined: true,
+            onPressed: () => context.pushNamed(
+              'tutor',
+              extra: TutorContext(
+                lessonId: widget.lessonId,
+                learningMode: 'read_touch',
+                sectionIndex: _sectionIndex,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppConstants.spaceSm),
           AccessibleButton(
             label: 'Return to Mode Selection',
             icon: Icons.grid_view,

@@ -14,6 +14,7 @@ import '../features/progress/progress_screen.dart';
 import '../features/quiz/quiz_screens.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/subjects/subjects_screen.dart';
+import '../features/tutor/tutor_models.dart';
 import '../features/tutor/tutor_screen.dart';
 
 /// Centralized GoRouter configuration with all 17 named routes for Drishti.
@@ -101,7 +102,11 @@ GoRouter createAppRouter({String initialLocation = '/'}) {
       GoRoute(
         path: '/tutor',
         name: 'tutor',
-        builder: (context, state) => const TutorScreen(),
+        builder: (context, state) => TutorScreen(
+          tutorContext: state.extra is TutorContext
+              ? state.extra as TutorContext
+              : null,
+        ),
       ),
       GoRoute(
         path: '/lessons/:lessonId/quiz',
