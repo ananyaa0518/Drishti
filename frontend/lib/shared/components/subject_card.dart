@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
 import '../../data/models/subject.dart';
 
-/// Accessible card representing a curriculum subject.
+/// Accessible card representing a curriculum subject with lesson count
+/// and explicit semantic description.
 class SubjectCard extends StatelessWidget {
   const SubjectCard({
     super.key,
@@ -24,15 +25,21 @@ class SubjectCard extends StatelessWidget {
     };
   }
 
+  String _lessonCountLabel(int count) {
+    if (count == 1) return '1 lesson';
+    return '$count lessons';
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final countLabel = _lessonCountLabel(subject.lessonCount);
 
     return Semantics(
       button: true,
-      label: subject.accessibleText,
-      hint: 'Double tap to open ${subject.name} lessons',
+      label: '${subject.name}. ${subject.description} $countLabel.',
+      hint: 'Double tap to browse ${subject.name} lessons',
       excludeSemantics: true,
       child: Card(
         child: InkWell(
@@ -59,6 +66,11 @@ class SubjectCard extends StatelessWidget {
                         Text(subject.name, style: textTheme.titleLarge),
                         const SizedBox(height: AppConstants.spaceXs),
                         Text(subject.description, style: textTheme.bodyMedium),
+                        const SizedBox(height: AppConstants.spaceXs),
+                        Chip(
+                          avatar: const Icon(Icons.menu_book_outlined, size: 16),
+                          label: Text(countLabel),
+                        ),
                       ],
                     ),
                   ),

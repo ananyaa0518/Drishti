@@ -88,11 +88,14 @@ class MockProfileRepository implements ProfileRepository {
   }
 }
 
-/// Mock curriculum repository returning local sample subjects and lessons.
+/// Mock curriculum repository returning local sample subjects and lessons
+/// sorted by `displayOrder`.
 class MockCurriculumRepository implements CurriculumRepository {
   @override
   Future<List<Subject>> getSubjects({String? language}) async {
-    return List.unmodifiable(MockData.subjects);
+    final sorted = List<Subject>.of(MockData.subjects)
+      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+    return List.unmodifiable(sorted);
   }
 
   @override
@@ -102,7 +105,8 @@ class MockCurriculumRepository implements CurriculumRepository {
   }) async {
     final lessons = MockData.lessons
         .where((lesson) => lesson.subjectId == subjectId)
-        .toList();
+        .toList()
+      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
     return List.unmodifiable(lessons);
   }
 

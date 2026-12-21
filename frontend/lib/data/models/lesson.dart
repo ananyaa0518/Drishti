@@ -17,7 +17,7 @@ enum LearningMode {
   }
 }
 
-/// Lesson model aligned with the Drishti API contract.
+/// Lesson model aligned with the Drishti API contract and F3 requirements.
 class Lesson {
   const Lesson({
     required this.id,
@@ -29,6 +29,10 @@ class Lesson {
     required this.estimatedMinutes,
     required this.spokenText,
     required this.accessibleText,
+    this.learningObjectives = const [],
+    this.completionStatus = 'not_started',
+    this.displayOrder = 0,
+    this.supportedLanguages = const ['en-IN', 'hi-IN'],
     this.tactilePromptSpoken,
     this.tactilePromptAccessible,
     this.availableModes = const [
@@ -47,6 +51,10 @@ class Lesson {
   final int estimatedMinutes;
   final String spokenText;
   final String accessibleText;
+  final List<String> learningObjectives;
+  final String completionStatus; // not_started | in_progress | completed
+  final int displayOrder;
+  final List<String> supportedLanguages;
   final String? tactilePromptSpoken;
   final String? tactilePromptAccessible;
   final List<LearningMode> availableModes;
@@ -61,6 +69,10 @@ class Lesson {
         'estimated_minutes': estimatedMinutes,
         'spoken_text': spokenText,
         'accessible_text': accessibleText,
+        'learning_objectives': learningObjectives,
+        'completion_status': completionStatus,
+        'display_order': displayOrder,
+        'supported_languages': supportedLanguages,
         'tactile_prompt_spoken': tactilePromptSpoken,
         'tactile_prompt_accessible': tactilePromptAccessible,
         'available_modes': availableModes.map((m) => m.apiValue).toList(),
@@ -76,6 +88,15 @@ class Lesson {
         estimatedMinutes: (json['estimated_minutes'] as num?)?.toInt() ?? 10,
         spokenText: json['spoken_text'] as String,
         accessibleText: json['accessible_text'] as String,
+        learningObjectives:
+            (json['learning_objectives'] as List<dynamic>?)?.cast<String>() ??
+                const [],
+        completionStatus:
+            json['completion_status'] as String? ?? 'not_started',
+        displayOrder: (json['display_order'] as num?)?.toInt() ?? 0,
+        supportedLanguages:
+            (json['supported_languages'] as List<dynamic>?)?.cast<String>() ??
+                const ['en-IN', 'hi-IN'],
         tactilePromptSpoken: json['tactile_prompt_spoken'] as String?,
         tactilePromptAccessible: json['tactile_prompt_accessible'] as String?,
         availableModes: (json['available_modes'] as List<dynamic>?)

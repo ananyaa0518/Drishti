@@ -7,6 +7,8 @@ import '../../data/repositories/drishti_scope.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
 
+/// F3 Lesson Introduction: title, explanation, learning objectives, duration,
+/// audio welcome, optional (never forced) tactile prep, and Start Lesson CTA.
 class LessonIntroScreen extends StatefulWidget {
   const LessonIntroScreen({super.key, required this.lessonId});
 
@@ -30,11 +32,16 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const LoadingState(message: 'Loading lesson...');
           }
+          if (snapshot.hasError) {
+            return const ErrorState(message: 'Could not load this lesson.');
+          }
           final lesson = snapshot.data;
           if (lesson == null) {
-            return const EmptyState(
+            return EmptyState(
               title: 'Lesson Not Found',
               message: 'Please return to the lesson list.',
+              actionLabel: 'Back to Subjects',
+              onAction: () => context.goNamed('subjects'),
             );
           }
           final textTheme = Theme.of(context).textTheme;
@@ -45,8 +52,23 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
                 header: true,
                 child: Text(lesson.title, style: textTheme.headlineMedium),
               ),
-              const SizedBox(height: AppConstants.spaceSm),
-              Text(lesson.accessibleText, style: textTheme.bodyLarge),
+              const SizedBox(height: AppConstants.spaceXs),
+              Wrap(
+                spacing: AppConstants.spaceSm,
+                runSpacing: AppConstants.spaceXs,
+                children: [
+                  Chip(
+                    avatar: const Icon(Icons.schedule, size: 16),
+                    label: Text('${lesson.estimatedMinutes} minutes'),
+                  ),
+                  Chip(
+                    avatar: const Icon(Icons.school, size: 16),
+                    label: Text(lesson.classLevel),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppConstants.spaceMd),
+              Text(lesson.description, style: textTheme.bodyLarge),
               const SizedBox(height: AppConstants.spaceMd),
               AudioPlayer(
                 title: 'Lesson Welcome Audio',
@@ -55,14 +77,59 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
                 onTogglePlay: () {
                   setState(() => _isPlaying = !_isPlaying);
                   if (_isPlaying) {
-                    controller.audioService.playSpokenText(lesson.spokenText);
+                    controller.audioService.playSpokenText(
+                      lesson.spokenText,
+                      language: controller.preferredLanguage,
+                    );
                   } else {
                     controller.audioService.stop();
                   }
                 },
-                onRepeat: () =>
-                    controller.audioService.playSpokenText(lesson.spokenText),
+                onRepeat: () {
+                  setState(() => _isPlaying = true);
+                  controller.audioService.playSpokenText(
+                    lesson.spokenText,
+                    language: controller.preferredLanguage,
+                  );
+                },
               ),
+              if (lesson.learningObjectives.isNotEmpty) ...[
+                const SizedBox(height: AppConstants.spaceMd),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppConstants.spaceMd),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'What You Will Learn',
+                            style: textTheme.titleLarge,
+                          ),
+                        ),
+                        const SizedBox(height: AppConstants.spaceSm),
+                        for (final obj in lesson.learningObjectives)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: AppConstants.spaceXs,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(Icons.check_circle_outline, size: 20),
+                                const SizedBox(width: AppConstants.spaceSm),
+                                Expanded(
+                                  child: Text(obj, style: textTheme.bodyLarge),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               if (lesson.tactilePromptAccessible != null) ...[
                 const SizedBox(height: AppConstants.spaceMd),
                 Card(
@@ -71,9 +138,23 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Optional Tactile Prep', style: textTheme.titleMedium),
+                        Row(
+                          children: [
+                            const Icon(Icons.touch_app, size: 22),
+                            const SizedBox(width: AppConstants.spaceSm),
+                            Expanded(
+                              child: Text(
+                                'Optional Tactile Preparation',
+                                style: textTheme.titleMedium,
+                              ),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: AppConstants.spaceXs),
-                        Text(lesson.tactilePromptAccessible!, style: textTheme.bodyMedium),
+                        Text(
+                          lesson.tactilePromptAccessible!,
+                          style: textTheme.bodyMedium,
+                        ),
                       ],
                     ),
                   ),
@@ -81,14 +162,17 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
               ],
               const SizedBox(height: AppConstants.spaceLg),
               AccessibleButton(
-                label: 'Choose Learning Mode',
+                label: 'Start Lesson',
                 icon: Icons.play_arrow,
-                onPressed: () {
-                  controller.progressRepository.markLessonStatus(
+                semanticHint:
+                    'Starts ${lesson.title} and opens learning mode selection',
+                onPressed: () async {
+                  await controller.progressRepository.markLessonStatus(
                     lessonId: lesson.id,
                     lessonTitle: lesson.title,
                     status: 'in_progress',
                   );
+                  if (!context.mounted) return;
                   context.pushNamed(
                     'learningMode',
                     pathParameters: {'lessonId': lesson.id},

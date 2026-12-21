@@ -7,6 +7,8 @@ class Subject {
     required this.spokenText,
     required this.accessibleText,
     required this.iconKey,
+    this.lessonCount = 0,
+    this.displayOrder = 0,
   });
 
   final String id;
@@ -15,6 +17,8 @@ class Subject {
   final String spokenText;
   final String accessibleText;
   final String iconKey;
+  final int lessonCount;
+  final int displayOrder;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -23,6 +27,8 @@ class Subject {
         'spoken_text': spokenText,
         'accessible_text': accessibleText,
         'icon_key': iconKey,
+        'lesson_count': lessonCount,
+        'display_order': displayOrder,
       };
 
   factory Subject.fromJson(Map<String, dynamic> json) => Subject(
@@ -32,5 +38,7 @@ class Subject {
         spokenText: json['spoken_text'] as String,
         accessibleText: json['accessible_text'] as String,
         iconKey: json['icon_key'] as String? ?? 'book',
+        lessonCount: (json['lesson_count'] as num?)?.toInt() ?? 0,
+        displayOrder: (json['display_order'] as num?)?.toInt() ?? 0,
       );
 }

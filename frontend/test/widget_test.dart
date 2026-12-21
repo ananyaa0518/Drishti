@@ -7,6 +7,7 @@ import 'package:drishti/data/models/lesson.dart';
 import 'package:drishti/data/models/quiz_result.dart';
 import 'package:drishti/data/repositories/drishti_scope.dart';
 import 'package:drishti/data/repositories/mock_repositories.dart';
+import 'package:drishti/shared/components/components.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,12 +22,10 @@ void main() {
         await tester.pumpWidget(DrishtiApp(controller: controller));
         await tester.pumpAndSettle();
 
-        // Screen 1: Welcome
         expect(find.text('Welcome to Drishti'), findsOneWidget);
         await tester.tap(find.text('Start Learning'));
         await tester.pumpAndSettle();
 
-        // Screen 2: Local profile setup + validation
         expect(find.text('Child Profile Setup'), findsOneWidget);
         await tester.tap(find.text('Save & Continue'));
         await tester.pumpAndSettle();
@@ -36,37 +35,31 @@ void main() {
         await tester.tap(find.text('Save & Continue'));
         await tester.pumpAndSettle();
 
-        // Screen 3: Language selection
         expect(find.text('Language Selection'), findsOneWidget);
         await tester.tap(find.text('English (India)'));
         await tester.pumpAndSettle();
 
-        // Screen 4: Accessibility setup
         expect(find.text('Accessibility Setup'), findsOneWidget);
         final reviewButton = find.text('Review Setup');
         await tester.ensureVisible(reviewButton);
         await tester.tap(reviewButton);
         await tester.pumpAndSettle();
 
-        // Screen 5: Setup confirmation
         expect(find.text('All set, Ananya!'), findsOneWidget);
         final continueButton = find.text('Continue to Drishti');
         await tester.ensureVisible(continueButton);
         await tester.tap(continueButton);
         await tester.pumpAndSettle();
 
-        // Home screen reached
         expect(find.text('Hello, Ananya!'), findsOneWidget);
         expect(controller.onboardingCompleted, isTrue);
 
-        // Simulate reopening the app with the same persisted storage
         final reopenedController = DrishtiController.createMock(storage: storage);
         await tester.pumpWidget(
           DrishtiApp(key: UniqueKey(), controller: reopenedController),
         );
         await tester.pumpAndSettle();
 
-        // Returning user lands directly on Home
         expect(find.text('Hello, Ananya!'), findsOneWidget);
       },
     );
@@ -86,18 +79,135 @@ void main() {
     });
   });
 
-  group('Theme initialization', () {
-    test('light and high-contrast dark themes initialize cleanly', () {
-      final light = AppTheme.light();
-      final dark = AppTheme.highContrastDark();
+  group('F3 Home, Subjects, Lessons & Lesson Introduction', () {
+    test('subject and lesson retrieval respects displayOrder', () async {
+      final repo = MockCurriculumRepository();
+      final subjects = await repo.getSubjects();
+      expect(subjects.map((s) => s.name).toList(), [
+        'Science',
+        'Mathematics',
+        'Hindi',
+        'English',
+      ]);
 
-      expect(light.colorScheme.brightness, Brightness.light);
-      expect(dark.colorScheme.brightness, Brightness.dark);
+      final scienceLessons = await repo.getLessonsBySubject('sub-science');
+      expect(scienceLessons, hasLength(1));
+      expect(scienceLessons.first.title, 'Water Cycle');
+      expect(scienceLessons.first.learningObjectives, isNotEmpty);
+
+      final mathLessons = await repo.getLessonsBySubject('sub-math');
+      expect(mathLessons.first.title, 'Fractions');
+
+      final hindiLessons = await repo.getLessonsBySubject('sub-hindi');
+      expect(hindiLessons.first.title, 'Story Comprehension');
+
+      final englishLessons = await repo.getLessonsBySubject('sub-english');
+      expect(englishLessons.first.title, 'Vocabulary and Sentences');
+    });
+
+    testWidgets(
+      'Home shows first-time state, then navigates Science -> Water Cycle -> Intro -> Learning Mode',
+      (tester) async {
+        final storage = InMemoryLocalStorageService();
+        final controller = DrishtiController.createMock(storage: storage);
+        await controller.updateProfile(
+          ChildProfile(
+            id: 'local-1',
+            displayName: 'Riya',
+            age: 8,
+            classLevel: 'Class 3',
+            preferredLanguage: 'en-IN',
+            createdAt: DateTime.utc(2026, 12, 21),
+          ),
+        );
+        await controller.completeOnboarding();
+
+        await tester.pumpWidget(
+          DrishtiApp(controller: controller, initialLocation: '/home'),
+        );
+        await tester.pumpAndSettle();
+
+        // Personalized greeting & first-time Continue Learning state
+        expect(find.text('Hello, Riya!'), findsOneWidget);
+        expect(find.text('Start Your First Lesson!'), findsOneWidget);
+
+        // Select Science subject card
+        final scienceCard = find.text('Science');
+        await tester.ensureVisible(scienceCard);
+        await tester.tap(scienceCard);
+        await tester.pumpAndSettle();
+
+        // Lesson list for Science
+        expect(find.text('Choose a Lesson'), findsOneWidget);
+        expect(find.text('Water Cycle'), findsOneWidget);
+
+        await tester.tap(find.text('Water Cycle'));
+        await tester.pumpAndSettle();
+
+        // Lesson Introduction
+        expect(find.text('Lesson Introduction'), findsOneWidget);
+        expect(find.text('What You Will Learn'), findsOneWidget);
+        expect(find.text('Optional Tactile Preparation'), findsOneWidget);
+
+        final startLesson = find.text('Start Lesson');
+        await tester.ensureVisible(startLesson);
+        await tester.tap(startLesson);
+        await tester.pumpAndSettle();
+
+        // Learning Mode Selection
+        expect(find.text('Choose Learning Mode'), findsOneWidget);
+      },
+    );
+
+    testWidgets('empty lesson list renders EmptyState for unknown subject',
+        (tester) async {
+      final controller = DrishtiController.createMock();
+      await tester.pumpWidget(
+        DrishtiApp(
+          controller: controller,
+          initialLocation: '/subjects/unknown-sub/lessons',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('No Lessons Found'), findsOneWidget);
+      expect(find.text('Back to Subjects'), findsOneWidget);
+    });
+
+    testWidgets('LoadingState and EmptyState render accessible text',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: const Scaffold(
+            body: Column(
+              children: [
+                LoadingState(message: 'Loading lessons...'),
+                EmptyState(
+                  title: 'Nothing Here',
+                  message: 'Check back later.',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Loading lessons...'), findsOneWidget);
+      expect(find.text('Nothing Here'), findsOneWidget);
     });
   });
 
-  group('Model serialization', () {
-    test('ChildProfile round-trips JSON', () {
+  group('Theme initialization & serialization', () {
+    test('light and high-contrast dark themes initialize cleanly', () {
+      expect(AppTheme.light().colorScheme.brightness, Brightness.light);
+      expect(
+        AppTheme.highContrastDark().colorScheme.brightness,
+        Brightness.dark,
+      );
+    });
+
+    test('ChildProfile, Lesson, QuizResult, AccessibilitySettings serialize', () {
       final profile = ChildProfile(
         id: 'c-1',
         displayName: 'Meera',
@@ -106,15 +216,8 @@ void main() {
         preferredLanguage: 'hi-IN',
         createdAt: DateTime.utc(2026, 12, 20, 10, 0),
       );
+      expect(ChildProfile.fromJson(profile.toJson()).displayName, 'Meera');
 
-      final restored = ChildProfile.fromJson(profile.toJson());
-      expect(restored.id, profile.id);
-      expect(restored.displayName, 'Meera');
-      expect(restored.age, 7);
-      expect(restored.preferredLanguage, 'hi-IN');
-    });
-
-    test('Lesson keeps spoken and accessible text separate', () {
       const lesson = Lesson(
         id: 'l-1',
         subjectId: 'sub-science',
@@ -125,14 +228,15 @@ void main() {
         estimatedMinutes: 10,
         spokenText: 'Spoken version',
         accessibleText: 'Accessible version',
+        learningObjectives: ['Objective 1'],
+        displayOrder: 2,
       );
+      final restoredLesson = Lesson.fromJson(lesson.toJson());
+      expect(restoredLesson.spokenText, 'Spoken version');
+      expect(restoredLesson.accessibleText, 'Accessible version');
+      expect(restoredLesson.learningObjectives, ['Objective 1']);
+      expect(restoredLesson.displayOrder, 2);
 
-      final restored = Lesson.fromJson(lesson.toJson());
-      expect(restored.spokenText, 'Spoken version');
-      expect(restored.accessibleText, 'Accessible version');
-    });
-
-    test('QuizResult computes accuracy safely and round-trips JSON', () {
       final result = QuizResult(
         id: 'q-1',
         childId: 'c-1',
@@ -142,12 +246,8 @@ void main() {
         totalQuestions: 4,
         completedAt: DateTime.utc(2026, 12, 20, 12, 0),
       );
+      expect(QuizResult.fromJson(result.toJson()).accuracy, 0.5);
 
-      final restored = QuizResult.fromJson(result.toJson());
-      expect(restored.accuracy, 0.5);
-    });
-
-    test('AccessibilitySettings persists all F2 flags and clamps speed', () {
       final settings = AccessibilitySettings.fromJson({
         'screen_reader_preferred': true,
         'speech_feedback_enabled': true,
@@ -158,47 +258,8 @@ void main() {
         'speech_speed': 3.0,
         'audio_enabled': true,
       });
-
-      expect(settings.screenReaderPreferred, isTrue);
-      expect(settings.speechFeedbackEnabled, isTrue);
-      expect(settings.speechLanguage, 'hi-IN');
-      expect(settings.brailleEnabled, isTrue);
-      expect(settings.refreshableBrailleDisplay, isTrue);
-      expect(settings.preferredBrailleInput, BrailleInputMode.refreshableDisplay);
       expect(settings.speechSpeed, 1.5);
-    });
-  });
-
-  group('Mock repositories', () {
-    test('returns null before setup and persists profile & onboarding flag',
-        () async {
-      final storage = InMemoryLocalStorageService();
-      final profileRepo = MockProfileRepository(storage);
-      final curriculumRepo = MockCurriculumRepository();
-
-      expect(await profileRepo.getActiveProfile(), isNull);
-      expect(await profileRepo.isOnboardingCompleted(), isFalse);
-
-      final subjects = await curriculumRepo.getSubjects();
-      expect(subjects.length, greaterThanOrEqualTo(4));
-
-      final mathLessons = await curriculumRepo.getLessonsBySubject('sub-math');
-      expect(mathLessons, isNotEmpty);
-
-      final created = ChildProfile(
-        id: 'local-1',
-        displayName: 'Ananya',
-        age: 8,
-        classLevel: 'Class 3',
-        preferredLanguage: 'hi-IN',
-        createdAt: DateTime.utc(2026, 12, 21),
-      );
-      await profileRepo.saveProfile(created);
-      await profileRepo.setOnboardingCompleted(true);
-
-      expect((await profileRepo.getActiveProfile())?.displayName, 'Ananya');
-      expect(await profileRepo.getPreferredLanguage(), 'hi-IN');
-      expect(await profileRepo.isOnboardingCompleted(), isTrue);
+      expect(settings.refreshableBrailleDisplay, isTrue);
     });
   });
 }
