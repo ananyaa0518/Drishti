@@ -7,6 +7,7 @@ import '../features/lessons/lesson_intro_screen.dart';
 import '../features/lessons/lesson_list_screen.dart';
 import '../features/onboarding/accessibility_setup_screen.dart';
 import '../features/onboarding/language_screen.dart';
+import '../features/onboarding/setup_confirmation_screen.dart';
 import '../features/onboarding/welcome_screen.dart';
 import '../features/profile/profile_setup_screen.dart';
 import '../features/progress/progress_screen.dart';
@@ -39,6 +40,11 @@ GoRouter createAppRouter({String initialLocation = '/'}) {
         path: '/accessibility',
         name: 'accessibility',
         builder: (context, state) => const AccessibilitySetupScreen(),
+      ),
+      GoRoute(
+        path: '/setup-confirmation',
+        name: 'setupConfirmation',
+        builder: (context, state) => const SetupConfirmationScreen(),
       ),
       GoRoute(
         path: '/home',

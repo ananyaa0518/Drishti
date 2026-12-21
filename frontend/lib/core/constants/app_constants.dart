@@ -35,6 +35,8 @@ abstract final class AppConstants {
   // Local storage keys
   static const String keyChildProfile = 'drishti_child_profile';
   static const String keyAccessibilitySettings = 'drishti_accessibility_settings';
+  static const String keyLanguage = 'drishti_language';
+  static const String keyOnboardingCompleted = 'drishti_onboarding_completed';
   static const String keyCompletedLessons = 'drishti_completed_lessons';
   static const String keyQuizResults = 'drishti_quiz_results';
 }

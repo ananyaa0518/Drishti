@@ -12,14 +12,15 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = DrishtiScope.of(context);
+    final strings = controller.strings;
     final name = controller.activeProfile?.displayName ?? 'Friend';
     final textTheme = Theme.of(context).textTheme;
 
     return AccessiblePageScaffold(
-      title: 'Drishti Home',
+      title: strings.homeTitle,
       actions: [
         IconButton(
-          tooltip: 'Settings',
+          tooltip: strings.settingsTitle,
           icon: const Icon(Icons.settings),
           onPressed: () => context.pushNamed('settings'),
         ),
@@ -29,18 +30,22 @@ class HomeScreen extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text('Hello, $name!', style: textTheme.headlineMedium),
+            child: Text(strings.greeting(name), style: textTheme.headlineMedium),
           ),
           const SizedBox(height: AppConstants.spaceXs),
           Text(
-            'What would you like to learn today?',
+            strings.isHindi
+                ? 'आज आप क्या सीखना चाहते हैं?'
+                : 'What would you like to learn today?',
             style: textTheme.bodyLarge,
           ),
           const SizedBox(height: AppConstants.spaceLg),
           VoiceButton(
-            label: 'Speak a Command',
+            label: strings.isHindi ? 'आवाज़ से आदेश दें' : 'Speak a Command',
             onPressed: () async {
-              final text = await controller.speechService.listenOnce();
+              final text = await controller.speechService.listenOnce(
+                language: controller.accessibility.speechLanguage,
+              );
               if (!context.mounted) return;
               AccessibleDialog.show(
                 context,
@@ -51,27 +56,27 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppConstants.spaceLg),
           AccessibleButton(
-            label: 'Choose a Subject',
+            label: strings.isHindi ? 'विषय चुनें' : 'Choose a Subject',
             icon: Icons.school,
             onPressed: () => context.pushNamed('subjects'),
           ),
           const SizedBox(height: AppConstants.spaceMd),
           AccessibleButton(
-            label: 'Ask AI Tutor',
+            label: strings.isHindi ? 'AI ट्यूटर से पूछें' : 'Ask AI Tutor',
             icon: Icons.record_voice_over,
             outlined: true,
             onPressed: () => context.pushNamed('tutor'),
           ),
           const SizedBox(height: AppConstants.spaceMd),
           AccessibleButton(
-            label: 'My Progress',
+            label: strings.isHindi ? 'मेरी प्रगति' : 'My Progress',
             icon: Icons.insights,
             outlined: true,
             onPressed: () => context.pushNamed('progress'),
           ),
           const SizedBox(height: AppConstants.spaceMd),
           AccessibleButton(
-            label: 'Settings & Accessibility',
+            label: strings.settingsTitle,
             icon: Icons.accessibility_new,
             outlined: true,
             onPressed: () => context.pushNamed('settings'),

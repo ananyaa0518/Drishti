@@ -54,7 +54,7 @@ abstract final class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.onPrimary,
-          minimumSize: const Size.fromHeight(AppConstants.minTouchTarget),
+          minimumSize: const Size(64, AppConstants.minTouchTarget),
           padding: const EdgeInsets.symmetric(
             horizontal: AppConstants.spaceLg,
             vertical: AppConstants.spaceMd,
@@ -68,7 +68,7 @@ abstract final class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
-          minimumSize: const Size.fromHeight(AppConstants.minTouchTarget),
+          minimumSize: const Size(64, AppConstants.minTouchTarget),
           padding: const EdgeInsets.symmetric(
             horizontal: AppConstants.spaceLg,
             vertical: AppConstants.spaceMd,
@@ -145,7 +145,7 @@ abstract final class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.darkPrimary,
           foregroundColor: AppColors.darkOnPrimary,
-          minimumSize: const Size.fromHeight(AppConstants.minTouchTarget),
+          minimumSize: const Size(64, AppConstants.minTouchTarget),
           padding: const EdgeInsets.symmetric(
             horizontal: AppConstants.spaceLg,
             vertical: AppConstants.spaceMd,
@@ -159,7 +159,7 @@ abstract final class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.darkPrimary,
-          minimumSize: const Size.fromHeight(AppConstants.minTouchTarget),
+          minimumSize: const Size(64, AppConstants.minTouchTarget),
           padding: const EdgeInsets.symmetric(
             horizontal: AppConstants.spaceLg,
             vertical: AppConstants.spaceMd,

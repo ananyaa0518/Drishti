@@ -12,10 +12,14 @@ import '../models/subject.dart';
 abstract class ProfileRepository {
   Future<ChildProfile?> getActiveProfile();
   Future<ChildProfile> saveProfile(ChildProfile profile);
+  Future<String> getPreferredLanguage();
+  Future<String> savePreferredLanguage(String languageCode);
   Future<AccessibilitySettings> getAccessibilitySettings();
   Future<AccessibilitySettings> saveAccessibilitySettings(
     AccessibilitySettings settings,
   );
+  Future<bool> isOnboardingCompleted();
+  Future<void> setOnboardingCompleted(bool completed);
 }
 
 abstract class CurriculumRepository {
