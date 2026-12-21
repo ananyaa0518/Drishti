@@ -122,6 +122,8 @@ GoRouter createAppRouter({String initialLocation = '/'}) {
           lessonId: state.pathParameters['lessonId'] ?? '',
           score: int.tryParse(state.uri.queryParameters['score'] ?? '0') ?? 0,
           total: int.tryParse(state.uri.queryParameters['total'] ?? '0') ?? 0,
+          skipped:
+              int.tryParse(state.uri.queryParameters['skipped'] ?? '0') ?? 0,
         ),
       ),
       GoRoute(

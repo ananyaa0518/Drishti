@@ -3,6 +3,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/storage/local_storage_service.dart';
 import '../mock/mock_data.dart';
 import '../mock/mock_lesson_content.dart';
+import '../mock/mock_quiz_data.dart';
 import '../models/activity_checkpoint.dart';
 import '../models/child_profile.dart';
 import '../models/learning_progress.dart';
@@ -127,13 +128,20 @@ class MockCurriculumRepository implements CurriculumRepository {
   }
 }
 
-/// Mock quiz repository storing results in memory.
+/// Mock quiz repository storing results in memory and persisting unfinished
+/// attempts through [LocalStorageService] so quizzes can be resumed.
 class MockQuizRepository implements QuizRepository {
+  MockQuizRepository([LocalStorageService? storage])
+      : _storage = storage ?? InMemoryLocalStorageService();
+
+  final LocalStorageService _storage;
   final List<QuizResult> _results = List.of(MockData.initialQuizResults);
+
+  String _attemptKey(String lessonId) => 'drishti_quiz_attempt_$lessonId';
 
   @override
   Future<List<QuizQuestion>> getQuestionsForLesson(String lessonId) async {
-    final questions = MockData.quizQuestionsByLesson[lessonId] ?? const [];
+    final questions = MockQuizData.byLessonId[lessonId] ?? const [];
     return List.unmodifiable(questions);
   }
 
@@ -148,6 +156,24 @@ class MockQuizRepository implements QuizRepository {
     return List.unmodifiable(
       _results.where((r) => r.childId == childId).toList(),
     );
+  }
+
+  @override
+  Future<void> saveAttempt(QuizAttempt attempt) async {
+    await _storage.writeJson(_attemptKey(attempt.lessonId), attempt.toJson());
+  }
+
+  @override
+  Future<QuizAttempt?> getActiveAttempt(String lessonId) async {
+    final json = await _storage.readJson(_attemptKey(lessonId));
+    if (json == null) return null;
+    final attempt = QuizAttempt.fromJson(json);
+    return attempt.completed ? null : attempt;
+  }
+
+  @override
+  Future<void> clearAttempt(String lessonId) async {
+    await _storage.remove(_attemptKey(lessonId));
   }
 }
 

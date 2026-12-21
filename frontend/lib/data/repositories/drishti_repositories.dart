@@ -35,6 +35,9 @@ abstract class QuizRepository {
   Future<List<QuizQuestion>> getQuestionsForLesson(String lessonId);
   Future<QuizResult> saveQuizResult(QuizResult result);
   Future<List<QuizResult>> getQuizResults(String childId);
+  Future<void> saveAttempt(QuizAttempt attempt);
+  Future<QuizAttempt?> getActiveAttempt(String lessonId);
+  Future<void> clearAttempt(String lessonId);
 }
 
 abstract class ProgressRepository {
