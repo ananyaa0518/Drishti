@@ -1,0 +1,130 @@
+import '../../core/accessibility/accessibility_settings.dart';
+import '../../core/constants/app_constants.dart';
+import '../../core/storage/local_storage_service.dart';
+import '../mock/mock_data.dart';
+import '../models/child_profile.dart';
+import '../models/learning_progress.dart';
+import '../models/lesson.dart';
+import '../models/quiz_result.dart';
+import '../models/subject.dart';
+import 'drishti_repositories.dart';
+
+/// Mock profile repository backed by [LocalStorageService].
+class MockProfileRepository implements ProfileRepository {
+  MockProfileRepository(this._storage);
+
+  final LocalStorageService _storage;
+
+  @override
+  Future<ChildProfile?> getActiveProfile() async {
+    final json = await _storage.readJson(AppConstants.keyChildProfile);
+    if (json != null) return ChildProfile.fromJson(json);
+    return MockData.defaultChild;
+  }
+
+  @override
+  Future<ChildProfile> saveProfile(ChildProfile profile) async {
+    await _storage.writeJson(AppConstants.keyChildProfile, profile.toJson());
+    return profile;
+  }
+
+  @override
+  Future<AccessibilitySettings> getAccessibilitySettings() async {
+    final json = await _storage.readJson(AppConstants.keyAccessibilitySettings);
+    if (json != null) return AccessibilitySettings.fromJson(json);
+    return const AccessibilitySettings();
+  }
+
+  @override
+  Future<AccessibilitySettings> saveAccessibilitySettings(
+    AccessibilitySettings settings,
+  ) async {
+    await _storage.writeJson(
+      AppConstants.keyAccessibilitySettings,
+      settings.toJson(),
+    );
+    return settings;
+  }
+}
+
+/// Mock curriculum repository returning local sample subjects and lessons.
+class MockCurriculumRepository implements CurriculumRepository {
+  @override
+  Future<List<Subject>> getSubjects({String? language}) async {
+    return List.unmodifiable(MockData.subjects);
+  }
+
+  @override
+  Future<List<Lesson>> getLessonsBySubject(
+    String subjectId, {
+    String? language,
+  }) async {
+    final lessons = MockData.lessons
+        .where((lesson) => lesson.subjectId == subjectId)
+        .toList();
+    return List.unmodifiable(lessons);
+  }
+
+  @override
+  Future<Lesson?> getLessonById(String lessonId) async {
+    for (final lesson in MockData.lessons) {
+      if (lesson.id == lessonId) return lesson;
+    }
+    return null;
+  }
+}
+
+/// Mock quiz repository storing results in memory.
+class MockQuizRepository implements QuizRepository {
+  final List<QuizResult> _results = List.of(MockData.initialQuizResults);
+
+  @override
+  Future<List<QuizQuestion>> getQuestionsForLesson(String lessonId) async {
+    final questions = MockData.quizQuestionsByLesson[lessonId] ?? const [];
+    return List.unmodifiable(questions);
+  }
+
+  @override
+  Future<QuizResult> saveQuizResult(QuizResult result) async {
+    _results.add(result);
+    return result;
+  }
+
+  @override
+  Future<List<QuizResult>> getQuizResults(String childId) async {
+    return List.unmodifiable(
+      _results.where((r) => r.childId == childId).toList(),
+    );
+  }
+}
+
+/// Mock progress repository keeping activity progress separate from quiz scores.
+class MockProgressRepository implements ProgressRepository {
+  final List<LearningProgress> _progress = List.of(MockData.initialProgress);
+
+  @override
+  Future<List<LearningProgress>> getProgress(String childId) async {
+    return List.unmodifiable(_progress);
+  }
+
+  @override
+  Future<void> markLessonStatus({
+    required String lessonId,
+    required String lessonTitle,
+    required String status,
+  }) async {
+    final index = _progress.indexWhere((p) => p.lessonId == lessonId);
+    final updated = LearningProgress(
+      lessonId: lessonId,
+      lessonTitle: lessonTitle,
+      completionStatus: status,
+      totalAttempts: index >= 0 ? _progress[index].totalAttempts + 1 : 1,
+      lastAccessedAt: DateTime.now().toUtc(),
+    );
+    if (index >= 0) {
+      _progress[index] = updated;
+    } else {
+      _progress.add(updated);
+    }
+  }
+}
