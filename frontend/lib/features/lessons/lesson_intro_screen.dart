@@ -167,10 +167,9 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
                 semanticHint:
                     'Starts ${lesson.title} and opens learning mode selection',
                 onPressed: () async {
-                  await controller.progressRepository.markLessonStatus(
+                  await controller.progressRepository.recordLessonStarted(
                     lessonId: lesson.id,
                     lessonTitle: lesson.title,
-                    status: 'in_progress',
                   );
                   if (!context.mounted) return;
                   context.pushNamed(

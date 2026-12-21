@@ -112,10 +112,9 @@ class _QuizScreenState extends State<QuizScreen> {
         completedAt: DateTime.now().toUtc(),
       ),
     );
-    await controller.progressRepository.markLessonStatus(
+    await controller.progressRepository.recordQuizCompleted(
       lessonId: widget.lessonId,
       lessonTitle: lessonTitle,
-      status: 'completed',
     );
     if (!mounted) return;
     context.goNamed(

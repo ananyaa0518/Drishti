@@ -55,14 +55,13 @@ class HomeScreen extends StatelessWidget {
                 return const LoadingState(message: 'Loading your progress...');
               }
               final progressItems = snapshot.data ?? const [];
-              final inProgress = progressItems
-                  .where((p) => p.completionStatus == 'in_progress')
+              final unfinished = progressItems
+                  .where((p) => p.started && !p.isCompleted)
                   .toList();
               final completedCount =
                   progressItems.where((p) => p.isCompleted).length;
-              final latest = inProgress.isNotEmpty
-                  ? inProgress.first
-                  : (progressItems.isNotEmpty ? progressItems.first : null);
+              // Never resume a completed lesson as unfinished!
+              final latest = unfinished.isNotEmpty ? unfinished.first : null;
               final totalLessonsEstimate = 4;
               final progressRatio =
                   (completedCount / totalLessonsEstimate).clamp(0.0, 1.0);
@@ -147,14 +146,22 @@ class HomeScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: AppConstants.spaceMd),
                             AccessibleButton(
-                              label: latest.isCompleted
-                                  ? 'Replay Lesson'
+                              label: latest.currentLearningMode != null
+                                  ? 'Resume ${latest.currentLearningMode == 'read_touch' ? 'Read & Touch' : (latest.currentLearningMode == 'explore' ? 'Explore' : 'Listen')}'
                                   : 'Continue Lesson',
                               icon: Icons.play_arrow,
-                              onPressed: () => context.pushNamed(
-                                'lessonIntro',
-                                pathParameters: {'lessonId': latest.lessonId},
-                              ),
+                              onPressed: () {
+                                final modeRoute = switch (latest.currentLearningMode) {
+                                  'explore' => 'explore',
+                                  'read_touch' => 'readTouch',
+                                  'listen' => 'listen',
+                                  _ => 'lessonIntro',
+                                };
+                                context.pushNamed(
+                                  modeRoute,
+                                  pathParameters: {'lessonId': latest.lessonId},
+                                );
+                              },
                             ),
                           ],
                         ),

@@ -16,11 +16,23 @@ import '../features/settings/settings_screen.dart';
 import '../features/subjects/subjects_screen.dart';
 import '../features/tutor/tutor_models.dart';
 import '../features/tutor/tutor_screen.dart';
+import '../shared/components/components.dart';
+import '../shared/widgets/accessible_page_scaffold.dart';
 
-/// Centralized GoRouter configuration with all 17 named routes for Drishti.
+/// Centralized GoRouter configuration with all 18 named routes for Drishti
+/// and an accessible fallback for unexpected routes.
 GoRouter createAppRouter({String initialLocation = '/'}) {
   return GoRouter(
     initialLocation: initialLocation,
+    errorBuilder: (context, state) => AccessiblePageScaffold(
+      title: 'Page Not Found',
+      body: EmptyState(
+        title: 'We could not open that page',
+        message: 'Let us take you back to the Drishti Home screen.',
+        actionLabel: 'Return to Home',
+        onAction: () => context.goNamed('home'),
+      ),
+    ),
     routes: [
       GoRoute(
         path: '/',

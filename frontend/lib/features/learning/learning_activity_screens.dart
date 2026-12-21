@@ -95,13 +95,22 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
   }
 
   Future<void> _goToSection(int index) async {
-    await DrishtiScope.of(context).audioService.stop();
+    final controller = DrishtiScope.of(context);
+    await controller.audioService.stop();
     setState(() {
       _sectionIndex = index;
       _isPlaying = false;
       _hasStarted = false;
     });
     await _saveCheckpoint();
+    final total = _content?.sections.length ?? 0;
+    if (total > 0 && index + 1 >= total) {
+      await controller.progressRepository.recordModeCompleted(
+        lessonId: widget.lessonId,
+        lessonTitle: widget.lessonId,
+        learningMode: 'listen',
+      );
+    }
   }
 
   @override
@@ -499,11 +508,18 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
               label: engine.hasNextStage ? 'Next Stage' : 'Finish Simulation',
               icon: Icons.arrow_forward,
               onPressed: () async {
-                setState(() {
-                  engine.nextStage();
-                  _feedbackText = null;
-                });
+                final hadNext = engine.nextStage();
+                setState(() => _feedbackText = null);
                 await _saveCheckpoint();
+                if (!hadNext && context.mounted) {
+                  await DrishtiScope.of(context)
+                      .progressRepository
+                      .recordModeCompleted(
+                        lessonId: widget.lessonId,
+                        lessonTitle: widget.lessonId,
+                        learningMode: 'explore',
+                      );
+                }
               },
             ),
           ],
@@ -715,8 +731,18 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
                   icon: Icons.chevron_right,
                   onPressed: _sectionIndex + 1 < sections.length
                       ? () async {
-                          setState(() => _sectionIndex++);
+                          final nextIndex = _sectionIndex + 1;
+                          setState(() => _sectionIndex = nextIndex);
                           await _saveCheckpoint();
+                          if (nextIndex + 1 >= sections.length && context.mounted) {
+                            await DrishtiScope.of(context)
+                                .progressRepository
+                                .recordModeCompleted(
+                                  lessonId: widget.lessonId,
+                                  lessonTitle: widget.lessonId,
+                                  learningMode: 'read_touch',
+                                );
+                          }
                         }
                       : null,
                 ),

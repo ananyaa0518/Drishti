@@ -47,6 +47,21 @@ abstract class ProgressRepository {
     required String lessonTitle,
     required String status,
   });
+  Future<LearningProgress> recordLessonStarted({
+    required String lessonId,
+    required String lessonTitle,
+  });
+  Future<LearningProgress> recordModeCompleted({
+    required String lessonId,
+    required String lessonTitle,
+    required String learningMode,
+  });
+  Future<LearningProgress> recordQuizCompleted({
+    required String lessonId,
+    required String lessonTitle,
+  });
+  Future<LearningProgress?> getLatestUnfinishedLesson(String childId);
   Future<void> saveCheckpoint(ActivityCheckpoint checkpoint);
   Future<ActivityCheckpoint?> getCheckpoint(String lessonId);
+  Future<List<ActivityCheckpoint>> getAllCheckpoints();
 }

@@ -44,7 +44,7 @@ class DrishtiController extends ChangeNotifier {
       profileRepository: MockProfileRepository(localStorage),
       curriculumRepository: MockCurriculumRepository(),
       quizRepository: MockQuizRepository(localStorage),
-      progressRepository: MockProgressRepository(),
+      progressRepository: MockProgressRepository(localStorage),
       audioService: MockAudioService(),
       speechService: MockSpeechService(),
     );
