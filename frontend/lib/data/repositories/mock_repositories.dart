@@ -2,9 +2,12 @@ import '../../core/accessibility/accessibility_settings.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/storage/local_storage_service.dart';
 import '../mock/mock_data.dart';
+import '../mock/mock_lesson_content.dart';
+import '../models/activity_checkpoint.dart';
 import '../models/child_profile.dart';
 import '../models/learning_progress.dart';
 import '../models/lesson.dart';
+import '../models/lesson_content.dart';
 import '../models/quiz_result.dart';
 import '../models/subject.dart';
 import 'drishti_repositories.dart';
@@ -117,6 +120,11 @@ class MockCurriculumRepository implements CurriculumRepository {
     }
     return null;
   }
+
+  @override
+  Future<LessonContent?> getLessonContent(String lessonId) async {
+    return MockLessonContentData.byLessonId[lessonId];
+  }
 }
 
 /// Mock quiz repository storing results in memory.
@@ -143,9 +151,11 @@ class MockQuizRepository implements QuizRepository {
   }
 }
 
-/// Mock progress repository keeping activity progress separate from quiz scores.
+/// Mock progress repository keeping activity progress and checkpoints
+/// separate from quiz scores.
 class MockProgressRepository implements ProgressRepository {
   final List<LearningProgress> _progress = List.of(MockData.initialProgress);
+  final Map<String, ActivityCheckpoint> _checkpoints = {};
 
   @override
   Future<List<LearningProgress>> getProgress(String childId) async {
@@ -171,5 +181,15 @@ class MockProgressRepository implements ProgressRepository {
     } else {
       _progress.add(updated);
     }
+  }
+
+  @override
+  Future<void> saveCheckpoint(ActivityCheckpoint checkpoint) async {
+    _checkpoints[checkpoint.lessonId] = checkpoint;
+  }
+
+  @override
+  Future<ActivityCheckpoint?> getCheckpoint(String lessonId) async {
+    return _checkpoints[lessonId];
   }
 }

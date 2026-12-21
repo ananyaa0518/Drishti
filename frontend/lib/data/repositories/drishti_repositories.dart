@@ -1,7 +1,9 @@
 import '../../core/accessibility/accessibility_settings.dart';
+import '../models/activity_checkpoint.dart';
 import '../models/child_profile.dart';
 import '../models/learning_progress.dart';
 import '../models/lesson.dart';
+import '../models/lesson_content.dart';
 import '../models/quiz_result.dart';
 import '../models/subject.dart';
 
@@ -26,6 +28,7 @@ abstract class CurriculumRepository {
   Future<List<Subject>> getSubjects({String? language});
   Future<List<Lesson>> getLessonsBySubject(String subjectId, {String? language});
   Future<Lesson?> getLessonById(String lessonId);
+  Future<LessonContent?> getLessonContent(String lessonId);
 }
 
 abstract class QuizRepository {
@@ -41,4 +44,6 @@ abstract class ProgressRepository {
     required String lessonTitle,
     required String status,
   });
+  Future<void> saveCheckpoint(ActivityCheckpoint checkpoint);
+  Future<ActivityCheckpoint?> getCheckpoint(String lessonId);
 }
