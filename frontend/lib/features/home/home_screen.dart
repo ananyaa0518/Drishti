@@ -221,7 +221,11 @@ class HomeScreen extends StatelessWidget {
                 return const LoadingState(message: 'Loading subjects...');
               }
               if (snapshot.hasError) {
-                return const ErrorState(message: 'Could not load subjects.');
+                return ErrorState(
+                  message:
+                      'Could not connect to Drishti backend. Please ensure FastAPI is running.',
+                  onRetry: () => context.goNamed('home'),
+                );
               }
               final subjects = snapshot.data ?? const [];
               if (subjects.isEmpty) {
@@ -257,21 +261,6 @@ class HomeScreen extends StatelessWidget {
           ),
 
           const SizedBox(height: AppConstants.spaceLg),
-          VoiceButton(
-            label: strings.isHindi ? 'आवाज़ से आदेश दें' : 'Speak a Command',
-            onPressed: () async {
-              final text = await controller.speechService.listenOnce(
-                language: controller.accessibility.speechLanguage,
-              );
-              if (!context.mounted) return;
-              AccessibleDialog.show(
-                context,
-                title: 'Voice Demo',
-                message: 'Mock speech recognized: "$text"',
-              );
-            },
-          ),
-          const SizedBox(height: AppConstants.spaceMd),
           AccessibleButton(
             label: strings.isHindi ? 'AI ट्यूटर से पूछें' : 'Ask AI Tutor',
             icon: Icons.record_voice_over,

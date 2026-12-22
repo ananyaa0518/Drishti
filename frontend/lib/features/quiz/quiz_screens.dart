@@ -2,16 +2,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/app_constants.dart';
-import '../../data/models/lesson.dart';
+import '../../core/network/drishti_api_client.dart';
 import '../../data/models/quiz_result.dart';
 import '../../data/repositories/drishti_scope.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
-import 'quiz_engine.dart';
 
-/// F6 Quiz flow screen containing:
-/// - Quiz Introduction (with Resume if an unfinished attempt exists)
-/// - Accessible single-question screen backed strictly by [QuizEngine]
+/// Quiz flow backed exclusively by FastAPI `/api/lessons/{id}/quiz` and
+/// `/api/quiz-attempts/*`. Zero local scoring or grading exists in Flutter.
 class QuizScreen extends StatefulWidget {
   const QuizScreen({super.key, required this.lessonId});
   final String lessonId;
@@ -22,170 +20,178 @@ class QuizScreen extends StatefulWidget {
 
 class _QuizScreenState extends State<QuizScreen> {
   bool _loading = true;
-  bool _started = false;
-  Lesson? _lesson;
+  bool _busy = false;
+  String? _errorMessage;
   List<QuizQuestion> _questions = const [];
-  QuizAttempt? _savedAttempt;
-  QuizEngine? _engine;
-
+  String? _attemptId;
+  int _currentIndex = 0;
   String? _selectedOption;
-  QuizSubmissionResult? _submission;
+  String? _feedbackText;
+  bool _isCorrectFeedback = false;
+  bool _canRetry = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_loading) _load();
+    if (_loading && _errorMessage == null) _load();
   }
 
   Future<void> _load() async {
-    final controller = DrishtiScope.of(context);
-    final lesson =
-        await controller.curriculumRepository.getLessonById(widget.lessonId);
-    final questions =
-        await controller.quizRepository.getQuestionsForLesson(widget.lessonId);
-    final saved =
-        await controller.quizRepository.getActiveAttempt(widget.lessonId);
-    if (!mounted) return;
     setState(() {
-      _lesson = lesson;
-      _questions = questions;
-      _savedAttempt = saved;
-      _loading = false;
+      _loading = true;
+      _errorMessage = null;
     });
+    try {
+      final questions = await DrishtiScope.of(context)
+          .quizRepository
+          .getQuestionsForLesson(widget.lessonId);
+      if (!mounted) return;
+      setState(() {
+        _questions = questions;
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.message;
+        _loading = false;
+      });
+    }
   }
 
-  void _startQuiz({bool resume = false}) {
-    final language = DrishtiScope.of(context).preferredLanguage;
+  Future<void> _startQuiz() async {
     setState(() {
-      _engine = QuizEngine(
-        quizId: 'quiz-${widget.lessonId}',
+      _busy = true;
+      _errorMessage = null;
+    });
+    try {
+      final controller = DrishtiScope.of(context);
+      final sessionId = await controller.ensureSession(
         lessonId: widget.lessonId,
-        questions: _questions,
-        language: language,
-        attemptNumber: resume ? (_savedAttempt?.attemptNumber ?? 1) : 1,
-        restoreFrom: resume ? _savedAttempt : null,
+        learningMode: 'listen',
       );
-      _started = true;
-      _selectedOption = null;
-      _submission = null;
-    });
-  }
-
-  Future<void> _persistAttempt() async {
-    final engine = _engine;
-    if (engine == null) return;
-    await DrishtiScope.of(context).quizRepository.saveAttempt(engine.toAttempt());
-  }
-
-  Future<void> _submitAnswer() async {
-    final engine = _engine;
-    final option = _selectedOption;
-    if (engine == null || option == null) return;
-
-    final result = engine.submitAnswer(option);
-    setState(() => _submission = result);
-    await _persistAttempt();
-  }
-
-  void _retryCurrent() {
-    setState(() {
-      _selectedOption = null;
-      _submission = null;
-    });
-  }
-
-  Future<void> _finishQuiz(QuizEngine engine) async {
-    final controller = DrishtiScope.of(context);
-    final childId = controller.activeProfile?.id ?? 'local-demo-child-1';
-    final lessonTitle = _lesson?.title ?? widget.lessonId;
-
-    await controller.quizRepository.saveAttempt(engine.toAttempt());
-    await controller.quizRepository.saveQuizResult(
-      QuizResult(
-        id: 'qr-${DateTime.now().millisecondsSinceEpoch}',
-        childId: childId,
+      final attempt = await controller.quizRepository.startAttempt(
+        sessionId: sessionId,
         lessonId: widget.lessonId,
-        lessonTitle: lessonTitle,
-        score: engine.score,
-        totalQuestions: engine.totalQuestions,
-        skippedCount: engine.skippedCount,
-        completedAt: DateTime.now().toUtc(),
-      ),
-    );
-    await controller.progressRepository.recordQuizCompleted(
-      lessonId: widget.lessonId,
-      lessonTitle: lessonTitle,
-    );
+        language: controller.preferredLanguage,
+      );
+      if (!mounted) return;
+      setState(() {
+        _attemptId = attempt['id'] as String?;
+        _currentIndex = (attempt['current_index'] as num?)?.toInt() ?? 0;
+        _selectedOption = null;
+        _feedbackText = null;
+        _busy = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.message;
+        _busy = false;
+      });
+    }
+  }
+
+  Future<void> _submit({bool skip = false}) async {
+    final attemptId = _attemptId;
+    if (attemptId == null || _busy) return;
+    final question = _questions[_currentIndex];
+    setState(() {
+      _busy = true;
+      _errorMessage = null;
+    });
+    try {
+      final feedback = await DrishtiScope.of(context).quizRepository.submitAnswer(
+            attemptId: attemptId,
+            questionId: question.id,
+            selectedOption: skip ? null : _selectedOption,
+            skip: skip,
+          );
+      final attempt =
+          (feedback['attempt'] as Map<String, dynamic>?) ?? const {};
+      final states =
+          (attempt['question_states'] as Map<String, dynamic>?) ?? const {};
+      final allResolved = states.isNotEmpty &&
+          states.values.every((v) => v == 'correct' || v == 'skipped');
+
+      if (!mounted) return;
+      if (skip && allResolved) {
+        await _completeQuiz();
+        return;
+      }
+
+      setState(() {
+        _feedbackText = feedback['accessible_text'] as String?;
+        _isCorrectFeedback = feedback['is_correct'] as bool? ?? false;
+        _canRetry = feedback['can_retry'] as bool? ?? false;
+        if (skip) {
+          _currentIndex = (attempt['current_index'] as num?)?.toInt() ??
+              _currentIndex;
+          _selectedOption = null;
+          _feedbackText = null;
+        }
+        _busy = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.message;
+        _busy = false;
+      });
+    }
+  }
+
+  Future<void> _completeQuiz() async {
+    final attemptId = _attemptId;
+    if (attemptId == null) return;
+    final res = await DrishtiScope.of(context)
+        .quizRepository
+        .completeAttempt(attemptId);
+    final attempt = (res['attempt'] as Map<String, dynamic>?) ?? const {};
+    final score = (attempt['score'] as num?)?.toInt() ?? 0;
+    final total = (attempt['total_questions'] as num?)?.toInt() ?? 0;
+    final skipped = (attempt['skipped_count'] as num?)?.toInt() ?? 0;
     if (!mounted) return;
     context.goNamed(
       'quizResult',
       pathParameters: {'lessonId': widget.lessonId},
       queryParameters: {
-        'score': '${engine.score}',
-        'total': '${engine.totalQuestions}',
-        'skipped': '${engine.skippedCount}',
+        'score': '$score',
+        'total': '$total',
+        'skipped': '$skipped',
       },
     );
   }
 
-  Future<void> _goNext() async {
-    final engine = _engine;
-    if (engine == null) return;
-    final hasMore = engine.advanceToNextUnresolved();
-    await _persistAttempt();
-    if (!hasMore) {
-      await _finishQuiz(engine);
-      return;
-    }
-    setState(() {
-      _selectedOption = null;
-      _submission = null;
-    });
-  }
-
-  Future<void> _skipQuestion() async {
-    final engine = _engine;
-    if (engine == null) return;
-    final hasMore = engine.skipCurrentQuestion();
-    await _persistAttempt();
-    if (!hasMore) {
-      await _finishQuiz(engine);
-      return;
-    }
-    setState(() {
-      _selectedOption = null;
-      _submission = null;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    final controller = DrishtiScope.of(context);
-    final language = controller.preferredLanguage;
     final textTheme = Theme.of(context).textTheme;
 
     if (_loading) {
       return const AccessiblePageScaffold(
         title: 'Quiz',
-        body: LoadingState(message: 'Loading quiz questions...'),
+        body: LoadingState(message: 'Loading quiz from backend...'),
       );
     }
-
+    if (_errorMessage != null && _questions.isEmpty) {
+      return AccessiblePageScaffold(
+        title: 'Quiz',
+        body: ErrorState(message: _errorMessage!, onRetry: _load),
+      );
+    }
     if (_questions.isEmpty) {
       return AccessiblePageScaffold(
         title: 'Quiz',
         body: EmptyState(
           title: 'No Quiz Available',
-          message: 'No questions are configured for this lesson yet.',
+          message: 'No questions were returned by the backend.',
           actionLabel: 'Back to Home',
           onAction: () => context.goNamed('home'),
         ),
       );
     }
 
-    // Quiz Introduction Screen
-    if (!_started || _engine == null) {
-      final lessonTitle = _lesson?.title ?? widget.lessonId;
+    if (_attemptId == null) {
       return AccessiblePageScaffold(
         title: 'Quiz Introduction',
         body: Column(
@@ -193,64 +199,28 @@ class _QuizScreenState extends State<QuizScreen> {
           children: [
             Semantics(
               header: true,
-              child: Text('$lessonTitle Quiz', style: textTheme.headlineMedium),
-            ),
-            const SizedBox(height: AppConstants.spaceSm),
-            Text(
-              'Lesson: $lessonTitle • ${_questions.length} questions',
-              style: textTheme.titleMedium,
+              child: Text(
+                '${_questions.length} Questions',
+                style: textTheme.headlineMedium,
+              ),
             ),
             const SizedBox(height: AppConstants.spaceMd),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppConstants.spaceMd),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('How This Quiz Works', style: textTheme.titleLarge),
-                    const SizedBox(height: AppConstants.spaceXs),
-                    Text(
-                      '• Each question is worth 1 point.\n'
-                      '• If an answer is incorrect, you can retry and still earn 1 point.\n'
-                      '• You can skip any question (skipped questions earn 0 points and are not counted as wrong).\n'
-                      '• The quiz finishes once every question is answered or skipped.',
-                      style: textTheme.bodyLarge,
-                    ),
-                  ],
-                ),
-              ),
+            if (_errorMessage != null) ...[
+              ErrorState(message: _errorMessage!, onRetry: _startQuiz),
+              const SizedBox(height: AppConstants.spaceMd),
+            ],
+            AccessibleButton(
+              label: 'Start Quiz',
+              icon: Icons.play_arrow,
+              onPressed: _busy ? null : _startQuiz,
             ),
-            const SizedBox(height: AppConstants.spaceLg),
-            if (_savedAttempt != null) ...[
-              AccessibleButton(
-                label: 'Resume Unfinished Quiz',
-                icon: Icons.history,
-                onPressed: () => _startQuiz(resume: true),
-              ),
-              const SizedBox(height: AppConstants.spaceSm),
-              AccessibleButton(
-                label: 'Start New Quiz',
-                icon: Icons.play_arrow,
-                outlined: true,
-                onPressed: () => _startQuiz(resume: false),
-              ),
-            ] else
-              AccessibleButton(
-                label: 'Start Quiz',
-                icon: Icons.play_arrow,
-                onPressed: () => _startQuiz(resume: false),
-              ),
           ],
         ),
       );
     }
 
-    // Active Question Screen
-    final engine = _engine!;
-    final question = engine.currentQuestion;
-    final options = question.optionsFor(language);
-    final isCorrectSubmission = _submission?.isCorrect == true;
-    final isIncorrectSubmission = _submission != null && !_submission!.isCorrect;
+    final question = _questions[_currentIndex];
+    final isLast = _currentIndex + 1 >= _questions.length;
 
     return AccessiblePageScaffold(
       title: 'Adaptive Audio Quiz',
@@ -258,131 +228,95 @@ class _QuizScreenState extends State<QuizScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DrishtiProgressIndicator(
-            label:
-                'Question ${engine.currentIndex + 1} of ${engine.totalQuestions}',
-            value: (engine.currentIndex + 1) / engine.totalQuestions,
+            label: 'Question ${_currentIndex + 1} of ${_questions.length}',
+            value: (_currentIndex + 1) / _questions.length,
           ),
           const SizedBox(height: AppConstants.spaceMd),
           Semantics(
             header: true,
             child: Text(
-              question.accessibleFor(language),
+              question.accessibleText,
               style: textTheme.headlineSmall,
             ),
           ),
-          const SizedBox(height: AppConstants.spaceSm),
-          AccessibleButton(
-            label: 'Read Aloud (Mock Audio)',
-            icon: Icons.volume_up,
-            outlined: true,
-            onPressed: () => controller.audioService.playSpokenText(
-              question.spokenFor(language),
-              language: language,
-            ),
-          ),
           const SizedBox(height: AppConstants.spaceMd),
-          for (final option in options) ...[
-            Semantics(
-              button: true,
-              selected: _selectedOption == option,
-              label: _selectedOption == option
-                  ? '$option, selected'
-                  : option,
-              excludeSemantics: true,
-              child: Card(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                  onTap: isCorrectSubmission
-                      ? null
-                      : () => setState(() => _selectedOption = option),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: AppConstants.minTouchTarget,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppConstants.spaceMd),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _selectedOption == option
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_off,
-                            size: 26,
-                          ),
-                          const SizedBox(width: AppConstants.spaceSm),
-                          Expanded(
-                            child: Text(option, style: textTheme.bodyLarge),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+          for (final option in question.options) ...[
+            AccessibleButton(
+              label: _selectedOption == option ? '$option (Selected)' : option,
+              icon: _selectedOption == option
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              outlined: _selectedOption != option,
+              onPressed: _isCorrectFeedback || _busy
+                  ? null
+                  : () => setState(() => _selectedOption = option),
             ),
             const SizedBox(height: AppConstants.spaceSm),
           ],
-          if (_submission != null) ...[
-            const SizedBox(height: AppConstants.spaceSm),
+          if (_feedbackText != null) ...[
             Semantics(
               liveRegion: true,
               child: Card(
                 child: Padding(
                   padding: const EdgeInsets.all(AppConstants.spaceMd),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        isCorrectSubmission
-                            ? Icons.check_circle
-                            : Icons.lightbulb_outline,
-                        size: 24,
-                      ),
-                      const SizedBox(width: AppConstants.spaceSm),
-                      Expanded(
-                        child: Text(
-                          _submission!.feedbackMessage,
-                          style: textTheme.bodyLarge,
-                        ),
-                      ),
-                    ],
-                  ),
+                  child: Text(_feedbackText!, style: textTheme.bodyLarge),
                 ),
               ),
             ),
+            const SizedBox(height: AppConstants.spaceMd),
           ],
-          const SizedBox(height: AppConstants.spaceLg),
-          if (isCorrectSubmission)
+          if (_errorMessage != null) ...[
+            Text(_errorMessage!, style: textTheme.bodyMedium),
+            const SizedBox(height: AppConstants.spaceSm),
+          ],
+          if (_isCorrectFeedback)
             AccessibleButton(
-              label: 'Next Question',
+              label: isLast ? 'Finish Quiz' : 'Next Question',
               icon: Icons.arrow_forward,
-              onPressed: _goNext,
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      if (isLast) {
+                        await _completeQuiz();
+                      } else {
+                        setState(() {
+                          _currentIndex++;
+                          _selectedOption = null;
+                          _feedbackText = null;
+                          _isCorrectFeedback = false;
+                        });
+                      }
+                    },
             )
-          else if (isIncorrectSubmission) ...[
+          else if (_canRetry) ...[
             AccessibleButton(
               label: 'Retry Question',
               icon: Icons.replay,
-              onPressed: _retryCurrent,
+              onPressed: () => setState(() {
+                _selectedOption = null;
+                _feedbackText = null;
+                _canRetry = false;
+              }),
             ),
             const SizedBox(height: AppConstants.spaceSm),
             AccessibleButton(
               label: 'Skip Question',
               icon: Icons.skip_next,
               outlined: true,
-              onPressed: _skipQuestion,
+              onPressed: _busy ? null : () => _submit(skip: true),
             ),
           ] else ...[
             AccessibleButton(
               label: 'Submit Answer',
               icon: Icons.check,
-              onPressed: _selectedOption != null ? _submitAnswer : null,
+              onPressed: _selectedOption == null || _busy ? null : () => _submit(),
             ),
             const SizedBox(height: AppConstants.spaceSm),
             AccessibleButton(
               label: 'Skip Question',
               icon: Icons.skip_next,
               outlined: true,
-              onPressed: _skipQuestion,
+              onPressed: _busy ? null : () => _submit(skip: true),
             ),
           ],
         ],
@@ -391,8 +325,6 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 }
 
-/// F6 Quiz Results Screen showing total score, total questions, correct
-/// answers, and skipped questions (never labeled as incorrect attempts).
 class QuizResultScreen extends StatelessWidget {
   const QuizResultScreen({
     super.key,
@@ -410,10 +342,6 @@ class QuizResultScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final message = score == total && total > 0
-        ? 'Amazing work! You answered every question correctly!'
-        : 'Great effort! Every try helps you learn and grow.';
-
     return AccessiblePageScaffold(
       title: 'Quiz Result',
       body: Column(
@@ -430,21 +358,15 @@ class QuizResultScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppConstants.spaceSm),
-          Text(
-            message,
-            style: textTheme.bodyLarge,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppConstants.spaceMd),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(AppConstants.spaceMd),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _StatRow(label: 'Total Questions', value: '$total'),
-                  _StatRow(label: 'Correct Answers', value: '$score'),
-                  _StatRow(label: 'Skipped Questions', value: '$skipped'),
+                  Text('Total Questions: $total', style: textTheme.bodyLarge),
+                  Text('Correct Answers: $score', style: textTheme.bodyLarge),
+                  Text('Skipped Questions: $skipped', style: textTheme.bodyLarge),
                 ],
               ),
             ),
@@ -475,26 +397,6 @@ class QuizResultScreen extends StatelessWidget {
             outlined: true,
             onPressed: () => context.goNamed('progress'),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatRow extends StatelessWidget {
-  const _StatRow({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spaceXs),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: Theme.of(context).textTheme.bodyLarge),
-          Text(value, style: Theme.of(context).textTheme.titleLarge),
         ],
       ),
     );

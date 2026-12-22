@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.repositories.mock_repositories import curriculum_repo, session_repo
 from app.schemas.demo import LanguageCode, TutorHistoryOut, TutorMessageIn
-from app.services.tutor_service import TutorService
+from app.services.tutor_service import ProviderError, TutorService
 
 router = APIRouter()
 _tutor_service = TutorService(curriculum_repo, session_repo)
@@ -29,12 +29,15 @@ def ask_tutor(session_id: str, payload: TutorMessageIn):
     if session is None:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    reply = _tutor_service.ask(
-        session_id=session_id,
-        lesson_id=session["lesson_id"],
-        question=payload.message_text,
-        language=payload.language,
-    )
+    try:
+        reply = _tutor_service.ask(
+            session_id=session_id,
+            lesson_id=session["lesson_id"],
+            question=payload.message_text,
+            language=payload.language,
+        )
+    except ProviderError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
     return {"status": "success", "reply": reply.model_dump(mode="json")}
 
 

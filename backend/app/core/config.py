@@ -18,8 +18,8 @@ def _to_bool(value: Optional[str], default: bool = False) -> bool:
 class Settings:
     """Application settings loaded from environment variables.
 
-    Supabase, Mistral, and Sarvam credentials are all optional in demo mode so
-    the GHCI prototype backend starts cleanly with zero external credentials.
+    All third-party credentials are read exclusively on the backend and are
+    never returned in API responses or logs.
     """
 
     def __init__(self) -> None:
@@ -34,6 +34,14 @@ class Settings:
         self.MISTRAL_API_KEY: Optional[str] = os.getenv("MISTRAL_API_KEY") or None
         self.MISTRAL_MODEL: str = os.getenv("MISTRAL_MODEL", "mistral-small-latest")
         self.SARVAM_API_KEY: Optional[str] = os.getenv("SARVAM_API_KEY") or None
+        self.SARVAM_STT_MODEL: str = os.getenv("SARVAM_STT_MODEL", "saaras:v4")
+        self.SARVAM_TTS_MODEL: str = os.getenv("SARVAM_TTS_MODEL", "bulbul:v4-flash")
+        self.SARVAM_TTS_SPEAKER_EN: str = os.getenv(
+            "SARVAM_TTS_SPEAKER_EN", "simran_en_customer"
+        )
+        self.SARVAM_TTS_SPEAKER_HI: str = os.getenv(
+            "SARVAM_TTS_SPEAKER_HI", "simran_en_customer"
+        )
 
     @property
     def supabase_configured(self) -> bool:

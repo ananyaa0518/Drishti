@@ -167,15 +167,25 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
                 semanticHint:
                     'Starts ${lesson.title} and opens learning mode selection',
                 onPressed: () async {
-                  await controller.progressRepository.recordLessonStarted(
-                    lessonId: lesson.id,
-                    lessonTitle: lesson.title,
-                  );
-                  if (!context.mounted) return;
-                  context.pushNamed(
-                    'learningMode',
-                    pathParameters: {'lessonId': lesson.id},
-                  );
+                  try {
+                    await controller.ensureSession(
+                      lessonId: lesson.id,
+                      learningMode: 'listen',
+                    );
+                    if (!context.mounted) return;
+                    context.pushNamed(
+                      'learningMode',
+                      pathParameters: {'lessonId': lesson.id},
+                    );
+                  } catch (_) {
+                    if (!context.mounted) return;
+                    AccessibleDialog.show(
+                      context,
+                      title: 'Connection Error',
+                      message:
+                          'Could not start a learning session. Please check that the Drishti backend is running.',
+                    );
+                  }
                 },
               ),
               const SizedBox(height: AppConstants.spaceSm),

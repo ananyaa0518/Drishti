@@ -128,6 +128,7 @@ class TutorMessageOut(BaseModel):
     language: LanguageCode
     matched: Optional[bool] = None
     provider: Literal["mock", "mistral"] = "mock"
+    error_code: Optional[str] = None
     created_at: datetime
 
 
@@ -149,6 +150,7 @@ class VoiceTranscribeOut(BaseModel):
     confidence: float
     needs_retry: bool
     provider: Literal["mock", "sarvam"] = "mock"
+    error_code: Optional[str] = None
     note: Optional[str] = None
 
 
@@ -161,9 +163,13 @@ class VoiceSynthesizeIn(BaseModel):
 class VoiceSynthesizeOut(BaseModel):
     audio_available: bool
     audio_url: Optional[str] = None
+    audio_base64: Optional[str] = None
+    content_type: Optional[str] = None
+    audio_bytes_length: Optional[int] = None
     spoken_text: str
     language: LanguageCode
     provider: Literal["mock", "sarvam"] = "mock"
+    error_code: Optional[str] = None
     note: Optional[str] = None
 
 

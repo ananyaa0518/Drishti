@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app.core.config import settings
 from app.main import app
 
 client = TestClient(app)
@@ -48,7 +49,11 @@ def test_subjects_and_lessons_all_four():
     assert client.get("/api/lesson/unknown").status_code == 404
 
 
-def test_water_cycle_full_demo_journey():
+def test_water_cycle_full_demo_journey(monkeypatch):
+    # Ensure demo journey test never hits live APIs or consumes credits.
+    monkeypatch.setattr(settings, "MISTRAL_API_KEY", None)
+    monkeypatch.setattr(settings, "SARVAM_API_KEY", None)
+
     # 1. Start session (no login required)
     s_res = client.post(
         "/api/sessions",

@@ -1,4 +1,4 @@
-/// Per-question state enforced by [QuizEngine].
+/// Per-question state returned by the FastAPI quiz service.
 enum QuestionStatus {
   unanswered('unanswered'),
   incorrectAttempt('incorrect_attempt'),

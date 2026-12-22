@@ -1,29 +1,25 @@
+import 'dart:convert';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/network/drishti_api_client.dart';
 import '../../data/repositories/drishti_scope.dart';
-import '../../services/voice_interaction_service.dart';
+import '../../services/audio_recorder_service.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
-import 'mock_tutor_service.dart';
 import 'tutor_models.dart';
 
-/// F5 Accessible Mock AI Tutor screen.
-/// Supports simulated microphone activation, suggested questions, accessible
-/// typed input, live-region interaction state announcements, replay, and
-/// context-preserving Close Tutor navigation.
+/// Drishti AI Tutor screen wired directly to FastAPI:
+/// - Typed input OR microphone recording -> `/api/voice/transcribe` (Sarvam STT)
+/// - Question / transcript -> `/api/sessions/{id}/tutor/messages` (Mistral)
+/// - Reply -> `/api/voice/synthesize` (Sarvam TTS) -> `just_audio` playback
+/// Never silently falls back to local mock answers on provider failure.
 class TutorScreen extends StatefulWidget {
-  const TutorScreen({
-    super.key,
-    this.tutorContext,
-    this.tutorService,
-    this.voiceService,
-  });
+  const TutorScreen({super.key, this.tutorContext});
 
   final TutorContext? tutorContext;
-  final TutorService? tutorService;
-  final VoiceInteractionService? voiceService;
 
   @override
   State<TutorScreen> createState() => _TutorScreenState();
@@ -31,25 +27,160 @@ class TutorScreen extends StatefulWidget {
 
 class _TutorScreenState extends State<TutorScreen> {
   final _questionController = TextEditingController();
-  late final TutorService _tutorService;
-  late final VoiceInteractionService _voiceService;
-
   TutorInteractionState _state = TutorInteractionState.idle;
+  List<String> _suggestions = const [];
+  List<Map<String, dynamic>> _history = const [];
+  String? _transcript;
+  String? _sttProvider;
   String? _lastQuestion;
   TutorReply? _lastReply;
+  String? _tutorProvider;
+  String? _audioStatus;
+  bool _audioPlaying = false;
+  bool _isRecording = false;
+  String? _errorMessage;
+  bool _initialized = false;
+
+  String get _lessonId => widget.tutorContext?.lessonId ?? 'les-water-cycle';
 
   @override
-  void initState() {
-    super.initState();
-    _tutorService = widget.tutorService ?? MockTutorService();
-    _voiceService = widget.voiceService ?? MockVoiceInteractionService();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      _loadInitialData();
+    }
   }
 
   @override
   void dispose() {
     _questionController.dispose();
-    _voiceService.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadInitialData() async {
+    final controller = DrishtiScope.of(context);
+    try {
+      final list = await controller.tutorRepository.getSuggestions(
+        lessonId: _lessonId,
+        language: controller.preferredLanguage,
+      );
+      List<Map<String, dynamic>> history = const [];
+      final existingSession = controller.sessionIdForLesson(_lessonId);
+      if (existingSession != null) {
+        history = await controller.tutorRepository.getHistory(existingSession);
+      }
+      if (!mounted) return;
+      setState(() {
+        _suggestions = list;
+        _history = history;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _errorMessage = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _errorMessage = 'Could not load tutor suggestions.');
+    }
+  }
+
+  Future<void> _handleMicrophoneTap() async {
+    if (_state == TutorInteractionState.processing) return;
+    final controller = DrishtiScope.of(context);
+    final recorder = controller.recorderService;
+
+    if (!_isRecording) {
+      setState(() {
+        _errorMessage = null;
+        _audioStatus = null;
+      });
+      try {
+        final allowed = await recorder.requestPermission();
+        if (!allowed) {
+          if (!mounted) return;
+          setState(() {
+            _errorMessage =
+                'Microphone permission denied. You can type your question instead.';
+            _state = TutorInteractionState.idle;
+          });
+          return;
+        }
+        await recorder.startRecording();
+        if (!mounted) return;
+        setState(() {
+          _isRecording = true;
+          _state = TutorInteractionState.listening;
+        });
+      } on RecordingException catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _isRecording = false;
+          _errorMessage = e.message;
+          _state = TutorInteractionState.idle;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _isRecording = false;
+          _errorMessage = 'Could not start microphone recording.';
+          _state = TutorInteractionState.idle;
+        });
+      }
+      return;
+    }
+
+    // Stop recording -> send audio to /api/voice/transcribe -> send transcript to tutor
+    setState(() {
+      _isRecording = false;
+      _state = TutorInteractionState.processing;
+      _errorMessage = null;
+    });
+    try {
+      final recorded = await recorder.stopRecording();
+      final b64 = base64Encode(recorded.bytes);
+      final stt = await controller.voiceRepository.transcribe(
+        audioBase64: b64,
+        filename: recorded.filename,
+        language: controller.preferredLanguage,
+      );
+      final transcript = (stt['transcript'] as String? ?? '').trim();
+      final sttProvider = stt['provider'] as String? ?? 'unknown';
+      final note = stt['note'] as String?;
+
+      if (!mounted) return;
+      setState(() {
+        _transcript = transcript.isEmpty ? null : transcript;
+        _sttProvider = sttProvider;
+      });
+
+      if (transcript.isEmpty) {
+        setState(() {
+          _state = TutorInteractionState.idle;
+          _errorMessage = note ?? 'No clear speech was recognized. Please try again or type.';
+        });
+        return;
+      }
+
+      await _submitQuestion(transcript);
+    } on RecordingException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _state = TutorInteractionState.idle;
+        _errorMessage = e.message;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _state = TutorInteractionState.idle;
+        _errorMessage = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _state = TutorInteractionState.idle;
+        _errorMessage = 'Voice transcription failed. Please try again or type.';
+      });
+    }
   }
 
   Future<void> _submitQuestion(String rawQuestion) async {
@@ -57,73 +188,91 @@ class _TutorScreenState extends State<TutorScreen> {
     if (question.isEmpty) return;
 
     final controller = DrishtiScope.of(context);
-    final language = controller.preferredLanguage;
-
     setState(() {
       _state = TutorInteractionState.processing;
+      _errorMessage = null;
+      _audioStatus = null;
+      _audioPlaying = false;
       _lastQuestion = question;
+    });
+
+    try {
+      final sessionId = await controller.ensureSession(
+        lessonId: _lessonId,
+        learningMode: widget.tutorContext?.learningMode ?? 'listen',
+      );
+      final replyMap = await controller.tutorRepository.ask(
+        sessionId: sessionId,
+        messageText: question,
+        language: controller.preferredLanguage,
+      );
+      final reply = TutorReply(
+        spokenText: replyMap['spoken_text'] as String? ?? '',
+        accessibleText: replyMap['accessible_text'] as String? ?? '',
+        language: replyMap['language'] as String? ?? controller.preferredLanguage,
+        matched: replyMap['matched'] as bool? ?? false,
+      );
+      final provider = replyMap['provider'] as String? ?? 'unknown';
+
+      if (!mounted) return;
       _questionController.clear();
-    });
+      setState(() {
+        _lastReply = reply;
+        _tutorProvider = provider;
+        _state = TutorInteractionState.responding;
+      });
 
-    final reply = await _tutorService.ask(
-      question: question,
-      lessonId: widget.tutorContext?.lessonId,
-      language: language,
-    );
-
-    if (!mounted) return;
-    setState(() {
-      _lastReply = reply;
-      _state = TutorInteractionState.responding;
-    });
-    await controller.audioService.playSpokenText(
-      reply.spokenText,
-      language: language,
-    );
-  }
-
-  Future<void> _simulateVoiceAsk() async {
-    final controller = DrishtiScope.of(context);
-    final language = controller.preferredLanguage;
-    final suggestions = _tutorService.getSuggestedQuestions(
-      lessonId: widget.tutorContext?.lessonId,
-      language: language,
-    );
-    final sample = suggestions.isNotEmpty ? suggestions.first : 'What is evaporation?';
-
-    setState(() => _state = TutorInteractionState.listening);
-    final transcript = await _voiceService.captureMockTranscript(
-      sampleQuestion: sample,
-      language: language,
-    );
-    if (!mounted || transcript == null) {
-      if (mounted) setState(() => _state = TutorInteractionState.idle);
-      return;
+      // Automatically request Sarvam TTS and play if audio is returned.
+      await _speakReply(reply);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      // Preserve unsent input — never substitute local mock answers.
+      setState(() {
+        _errorMessage = e.message;
+        _state = TutorInteractionState.idle;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Unable to reach the tutor service. Please retry.';
+        _state = TutorInteractionState.idle;
+      });
     }
-    await _submitQuestion(transcript);
   }
 
-  void _resetForAnotherQuestion() {
-    setState(() {
-      _state = TutorInteractionState.idle;
-      _lastQuestion = null;
-      _lastReply = null;
-    });
+  Future<void> _speakReply(TutorReply reply) async {
+    final controller = DrishtiScope.of(context);
+    try {
+      final res = await controller.audioService.playSpokenText(
+        reply.spokenText,
+        language: reply.language,
+        speechSpeed: controller.accessibility.speechSpeed,
+      );
+      if (!mounted) return;
+      setState(() {
+        _audioPlaying = res.playbackStarted;
+        _audioStatus = res.playbackStarted
+            ? 'Playing generated audio (${res.provider})'
+            : (res.errorMessage ??
+                res.note ??
+                'Audio unavailable (${res.provider}).');
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _audioPlaying = false;
+        _audioStatus = e.message;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = DrishtiScope.of(context);
-    final language = controller.preferredLanguage;
-    final suggestions = _tutorService.getSuggestedQuestions(
-      lessonId: widget.tutorContext?.lessonId,
-      language: language,
-    );
     final textTheme = Theme.of(context).textTheme;
-    final ctx = widget.tutorContext;
 
     return AccessiblePageScaffold(
-      title: 'Drishti Tutor (Mock)',
+      title: 'Drishti Tutor',
       actions: [
         IconButton(
           tooltip: 'Close Tutor',
@@ -140,89 +289,62 @@ class _TutorScreenState extends State<TutorScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppConstants.spaceMd),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Hello! I am your Drishti learning helper.',
-                      style: textTheme.titleLarge,
-                    ),
-                  ),
-                  const SizedBox(height: AppConstants.spaceXs),
-                  Text(
-                    ctx?.lessonTitle != null
-                        ? 'We are talking about: ${ctx!.lessonTitle}'
-                        : 'Ask a question about your lesson using voice simulation or typing.',
-                    style: textTheme.bodyLarge,
-                  ),
-                  const SizedBox(height: AppConstants.spaceXs),
-                  Text(
-                    'Mock prototype: Voice input, transcription, and replies are simulated locally. No external AI or STT/TTS services are connected.',
-                    style: textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppConstants.spaceMd),
           Semantics(
             liveRegion: true,
             label: 'Tutor status: ${_state.statusLabel}',
             child: Card(
               child: Padding(
                 padding: const EdgeInsets.all(AppConstants.spaceSm),
-                child: Row(
-                  children: [
-                    Icon(
-                      _state == TutorInteractionState.listening
-                          ? Icons.graphic_eq
-                          : (_state == TutorInteractionState.processing
-                              ? Icons.hourglass_top
-                              : Icons.record_voice_over),
-                      size: 24,
-                    ),
-                    const SizedBox(width: AppConstants.spaceSm),
-                    Expanded(
-                      child: Text(
-                        _state.statusLabel,
-                        style: textTheme.titleMedium,
-                      ),
-                    ),
-                  ],
-                ),
+                child: Text(_state.statusLabel, style: textTheme.titleMedium),
               ),
             ),
           ),
           const SizedBox(height: AppConstants.spaceMd),
           VoiceButton(
-            label: _state == TutorInteractionState.listening
-                ? 'Listening...'
-                : 'Ask Tutor by Voice (Mock)',
-            isListening: _state == TutorInteractionState.listening,
-            semanticHint:
-                'Simulates microphone listening with a sample lesson question',
-            onPressed: _state == TutorInteractionState.listening ||
-                    _state == TutorInteractionState.processing
+            label: _isRecording ? 'Stop Recording' : 'Speak to Tutor',
+            isListening: _isRecording,
+            semanticHint: _isRecording
+                ? 'Stops recording and sends audio for transcription'
+                : 'Starts recording your question for the tutor',
+            onPressed: _state == TutorInteractionState.processing
                 ? null
-                : _simulateVoiceAsk,
+                : _handleMicrophoneTap,
           ),
-          const SizedBox(height: AppConstants.spaceLg),
+          if (_transcript != null) ...[
+            const SizedBox(height: AppConstants.spaceSm),
+            Semantics(
+              liveRegion: true,
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppConstants.spaceSm),
+                  child: Text(
+                    'Transcript (${_sttProvider ?? 'stt'}): $_transcript',
+                    style: textTheme.bodyMedium,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (_errorMessage != null) ...[
+            const SizedBox(height: AppConstants.spaceSm),
+            ErrorState(
+              message: _errorMessage!,
+              onRetry: _lastQuestion != null
+                  ? () => _submitQuestion(_lastQuestion!)
+                  : _loadInitialData,
+            ),
+          ],
           if (_lastReply != null) ...[
+            const SizedBox(height: AppConstants.spaceMd),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(AppConstants.spaceMd),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_lastQuestion != null) ...[
+                    if (_lastQuestion != null)
                       Text('You asked: $_lastQuestion', style: textTheme.titleMedium),
-                      const SizedBox(height: AppConstants.spaceXs),
-                    ],
+                    const SizedBox(height: AppConstants.spaceXs),
                     Semantics(
                       liveRegion: true,
                       child: Text(
@@ -230,60 +352,116 @@ class _TutorScreenState extends State<TutorScreen> {
                         style: textTheme.bodyLarge,
                       ),
                     ),
-                    const SizedBox(height: AppConstants.spaceMd),
-                    AccessibleButton(
-                      label: 'Replay Response (Mock Audio)',
-                      icon: Icons.replay,
-                      outlined: true,
-                      onPressed: () => controller.audioService.playSpokenText(
-                        _lastReply!.spokenText,
-                        language: _lastReply!.language,
+                    if (_tutorProvider != null) ...[
+                      const SizedBox(height: AppConstants.spaceXs),
+                      Text(
+                        'Provider: $_tutorProvider',
+                        style: textTheme.bodyMedium,
                       ),
-                    ),
+                    ],
+                    if (_audioStatus != null) ...[
+                      const SizedBox(height: AppConstants.spaceXs),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(_audioStatus!, style: textTheme.bodyMedium),
+                      ),
+                    ],
                     const SizedBox(height: AppConstants.spaceSm),
-                    AccessibleButton(
-                      label: 'Ask Another Question',
-                      icon: Icons.add_comment,
-                      outlined: true,
-                      onPressed: _resetForAnotherQuestion,
+                    Wrap(
+                      spacing: AppConstants.spaceSm,
+                      runSpacing: AppConstants.spaceXs,
+                      children: [
+                        AccessibleButton(
+                          label: _audioPlaying ? 'Pause Audio' : 'Play Audio',
+                          icon: _audioPlaying ? Icons.pause : Icons.play_arrow,
+                          outlined: true,
+                          onPressed: () async {
+                            if (_audioPlaying) {
+                              await controller.audioService.pause();
+                              if (!mounted) return;
+                              setState(() {
+                                _audioPlaying = false;
+                                _audioStatus = 'Audio paused.';
+                              });
+                            } else {
+                              await _speakReply(_lastReply!);
+                            }
+                          },
+                        ),
+                        AccessibleButton(
+                          label: 'Stop Audio',
+                          icon: Icons.stop,
+                          outlined: true,
+                          onPressed: () async {
+                            await controller.audioService.stop();
+                            if (!mounted) return;
+                            setState(() {
+                              _audioPlaying = false;
+                              _audioStatus = 'Audio stopped.';
+                            });
+                          },
+                        ),
+                        AccessibleButton(
+                          label: 'Replay Response',
+                          icon: Icons.replay,
+                          outlined: true,
+                          onPressed: () => _speakReply(_lastReply!),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: AppConstants.spaceLg),
           ],
-          Text('Suggested Questions', style: textTheme.titleMedium),
-          const SizedBox(height: AppConstants.spaceXs),
-          for (final q in suggestions) ...[
-            AccessibleButton(
-              label: q,
-              icon: Icons.help_outline,
-              outlined: true,
-              onPressed: () => _submitQuestion(q),
-            ),
+          if (_history.isNotEmpty) ...[
+            const SizedBox(height: AppConstants.spaceMd),
+            Text('Conversation History', style: textTheme.titleMedium),
             const SizedBox(height: AppConstants.spaceXs),
+            for (final msg in _history)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppConstants.spaceXs),
+                child: Text(
+                  '${msg['sender'] == 'child' ? 'You' : 'Tutor'}: ${msg['accessible_text']}',
+                  style: textTheme.bodyMedium,
+                ),
+              ),
           ],
           const SizedBox(height: AppConstants.spaceMd),
-          Text('Or Type Your Question', style: textTheme.titleMedium),
-          const SizedBox(height: AppConstants.spaceXs),
-          Semantics(
-            label: 'Type your question for the tutor',
-            child: TextField(
-              controller: _questionController,
-              decoration: const InputDecoration(
-                labelText: 'Type a question',
-                hintText: 'e.g., What is evaporation?',
+          if (_suggestions.isNotEmpty) ...[
+            Text('Suggested Questions', style: textTheme.titleMedium),
+            const SizedBox(height: AppConstants.spaceXs),
+            for (final q in _suggestions) ...[
+              AccessibleButton(
+                label: q,
+                icon: Icons.help_outline,
+                outlined: true,
+                onPressed: _state == TutorInteractionState.processing
+                    ? null
+                    : () => _submitQuestion(q),
               ),
-              textInputAction: TextInputAction.send,
-              onSubmitted: _submitQuestion,
+              const SizedBox(height: AppConstants.spaceXs),
+            ],
+          ],
+          const SizedBox(height: AppConstants.spaceMd),
+          Text('Type Your Question', style: textTheme.titleMedium),
+          const SizedBox(height: AppConstants.spaceXs),
+          TextField(
+            controller: _questionController,
+            decoration: const InputDecoration(
+              labelText: 'Type a question',
+              hintText: 'Ask about your lesson...',
             ),
+            textInputAction: TextInputAction.send,
+            onSubmitted: _submitQuestion,
           ),
           const SizedBox(height: AppConstants.spaceSm),
           AccessibleButton(
             label: 'Send Question',
             icon: Icons.send,
-            onPressed: () => _submitQuestion(_questionController.text),
+            onPressed: _state == TutorInteractionState.processing
+                ? null
+                : () => _submitQuestion(_questionController.text),
           ),
           const SizedBox(height: AppConstants.spaceLg),
           AccessibleButton(

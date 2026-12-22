@@ -9,11 +9,28 @@ from app.repositories.interfaces import CurriculumRepository, SessionRepository
 from app.schemas.demo import LanguageCode, TutorMessageOut
 
 
-class TutorService:
-    """AI Tutor service.
+class ProviderError(Exception):
+    """Structured error raised when a configured external AI/voice provider fails."""
 
-    Uses Mistral API server-side when ``MISTRAL_API_KEY`` is configured;
-    otherwise falls back cleanly to deterministic bilingual mock answers.
+    def __init__(
+        self,
+        message: str,
+        status_code: int = 502,
+        code: str = "PROVIDER_ERROR",
+    ) -> None:
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+        self.code = code
+
+
+class TutorService:
+    """AI Tutor service backed by Mistral API when ``MISTRAL_API_KEY`` is set.
+
+    When no key is configured, falls back deterministically to mock lesson Q&A
+    and clearly reports ``provider="mock"``.
+    When a key IS configured, provider failures (timeout, 401/403, 429, 5xx)
+    raise [ProviderError] rather than silently faking a response.
     """
 
     def __init__(
@@ -30,6 +47,24 @@ class TutorService:
         entries = self._curriculum.get_tutor_entries(lesson_id)
         key = "hi_q" if language == "hi-IN" else "en_q"
         return [e[key] for e in entries]
+
+    def _build_lesson_context(self, lesson_id: str, language: LanguageCode) -> str:
+        lesson = self._curriculum.get_lesson(lesson_id)
+        if not lesson:
+            return f"Lesson ID: {lesson_id}"
+        title = lesson["title"].get(language) or lesson["title"].get("en-IN", lesson_id)
+        description = lesson["description"].get(language) or lesson["description"].get("en-IN", "")
+        objectives = "; ".join(lesson.get("learning_objectives", []))
+        sections = " | ".join(
+            f"{s['title']}: {s['accessible_text']}"
+            for s in lesson.get("sections", [])
+        )
+        return (
+            f"Lesson: {title}. "
+            f"Summary: {description} "
+            f"Objectives: {objectives}. "
+            f"Key facts: {sections}"
+        )
 
     def _match_mock(
         self, lesson_id: str, question: str, language: LanguageCode
@@ -53,15 +88,17 @@ class TutorService:
 
     def _call_mistral(
         self, lesson_id: str, question: str, language: LanguageCode
-    ) -> Optional[str]:
-        if not settings.mistral_configured:
-            return None
-        lang_name = "Hindi" if language == "hi-IN" else "English"
+    ) -> str:
+        lang_name = "Hindi (Devanagari script)" if language == "hi-IN" else "simple Indian English"
+        context = self._build_lesson_context(lesson_id, language)
         system_prompt = (
-            f"You are Drishti, a kind voice-first tutor for a blind child aged 6 to 10. "
-            f"Answer simply in 1-2 short sentences in {lang_name}. "
-            f"Lesson context ID: {lesson_id}."
+            "You are Drishti, a warm, encouraging voice-first tutor for a blind child aged 6 to 10. "
+            f"Always reply in {lang_name} using 1 to 3 short, easy-to-hear sentences. "
+            "Avoid visual-only references like 'look at this picture'. "
+            "Ground your answer strictly in the lesson context below.\n"
+            f"{context}"
         )
+
         try:
             response = httpx.post(
                 "https://api.mistral.ai/v1/chat/completions",
@@ -75,16 +112,60 @@ class TutorService:
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": question},
                     ],
-                    "max_tokens": 120,
+                    "max_tokens": 180,
                     "temperature": 0.4,
                 },
-                timeout=12.0,
+                timeout=15.0,
             )
-            response.raise_for_status()
+        except httpx.TimeoutException:
+            raise ProviderError(
+                "Mistral tutor request timed out. Please try again.",
+                status_code=504,
+                code="MISTRAL_TIMEOUT",
+            )
+        except httpx.RequestError:
+            raise ProviderError(
+                "Unable to connect to the Mistral tutor service.",
+                status_code=502,
+                code="MISTRAL_NETWORK_ERROR",
+            )
+
+        if response.status_code in {401, 403}:
+            raise ProviderError(
+                "Mistral credentials were rejected by the provider.",
+                status_code=401,
+                code="MISTRAL_AUTH_ERROR",
+            )
+        if response.status_code == 429:
+            raise ProviderError(
+                "Mistral rate limit reached. Please wait a moment and retry.",
+                status_code=429,
+                code="MISTRAL_RATE_LIMITED",
+            )
+        if response.status_code >= 400:
+            raise ProviderError(
+                "Mistral tutor service returned an error.",
+                status_code=502,
+                code="MISTRAL_API_ERROR",
+            )
+
+        try:
             data = response.json()
-            return data["choices"][0]["message"]["content"].strip()
+            content = data["choices"][0]["message"]["content"].strip()
         except Exception:
-            return None
+            raise ProviderError(
+                "Received an unexpected response format from Mistral.",
+                status_code=502,
+                code="MISTRAL_INVALID_RESPONSE",
+            )
+
+        if not content:
+            raise ProviderError(
+                "Mistral returned an empty response.",
+                status_code=502,
+                code="MISTRAL_EMPTY_RESPONSE",
+            )
+        return content
 
     def ask(
         self,
@@ -102,13 +183,13 @@ class TutorService:
             "language": language,
             "matched": None,
             "provider": "mock",
+            "error_code": None,
             "created_at": now,
         }
         self._sessions.save_tutor_message(session_id, child_msg)
 
-        mistral_reply = self._call_mistral(lesson_id, question, language)
-        if mistral_reply:
-            answer = mistral_reply
+        if settings.mistral_configured:
+            answer = self._call_mistral(lesson_id, question, language)
             matched = True
             provider = "mistral"
         else:
@@ -123,6 +204,7 @@ class TutorService:
             "language": language,
             "matched": matched,
             "provider": provider,
+            "error_code": None,
             "created_at": datetime.now(timezone.utc),
         }
         self._sessions.save_tutor_message(session_id, tutor_msg)

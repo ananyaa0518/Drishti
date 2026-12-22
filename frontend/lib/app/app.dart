@@ -32,7 +32,7 @@ class _DrishtiAppState extends State<DrishtiApp> {
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? DrishtiController.createMock();
+    _controller = widget.controller ?? DrishtiController.createApi();
     _bootstrap();
   }
 
