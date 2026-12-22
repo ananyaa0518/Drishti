@@ -1,0 +1,432 @@
+"""Bilingual (en-IN / hi-IN) mock curriculum, simulation, tutor, and quiz data
+for the 4 GHCI demo subjects (1 complete lesson per subject).
+"""
+
+from typing import Any, Dict, List
+
+SUBJECTS: List[Dict[str, Any]] = [
+    {
+        "id": "sub-science",
+        "name": "Science",
+        "description": "Discover the water cycle and everyday nature.",
+        "spoken_text": "Science. Discover how clouds form and rain falls.",
+        "accessible_text": "Science: Discover the water cycle and everyday nature. 1 lesson available.",
+        "icon_key": "science",
+        "lesson_count": 1,
+        "display_order": 1,
+    },
+    {
+        "id": "sub-math",
+        "name": "Mathematics",
+        "description": "Explore fractions and equal sharing with sound and touch.",
+        "spoken_text": "Mathematics. Explore fractions and numbers with audio games.",
+        "accessible_text": "Mathematics: Understanding Fractions. 1 lesson available.",
+        "icon_key": "math",
+        "lesson_count": 1,
+        "display_order": 2,
+    },
+    {
+        "id": "sub-hindi",
+        "name": "Hindi",
+        "description": "Listen to friendly stories and build comprehension.",
+        "spoken_text": "Hindi. Listen to friendly stories and answer fun questions.",
+        "accessible_text": "Hindi: Story Comprehension. 1 lesson available.",
+        "icon_key": "hindi",
+        "lesson_count": 1,
+        "display_order": 3,
+    },
+    {
+        "id": "sub-english",
+        "name": "English",
+        "description": "Learn everyday describing words and simple sentences.",
+        "spoken_text": "English. Practice new words and sentences with voice and Braille.",
+        "accessible_text": "English: Vocabulary and Sentences. 1 lesson available.",
+        "icon_key": "english",
+        "lesson_count": 1,
+        "display_order": 4,
+    },
+]
+
+LESSONS: Dict[str, Dict[str, Any]] = {
+    "les-water-cycle": {
+        "id": "les-water-cycle",
+        "subject_id": "sub-science",
+        "title": {"en-IN": "Water Cycle", "hi-IN": "जल चक्र"},
+        "description": {
+            "en-IN": "Follow a raindrop through heating, evaporation, clouds, and rain.",
+            "hi-IN": "सूरज की गर्मी से वाष्पीकरण, बादल बनने और बारिश तक की यात्रा।",
+        },
+        "class_level": "Class 3",
+        "estimated_minutes": 12,
+        "display_order": 1,
+        "supported_languages": ["en-IN", "hi-IN"],
+        "spoken_text": {
+            "en-IN": "Water Cycle. Follow a little raindrop as warm sunlight turns it into vapor, clouds, and rain.",
+            "hi-IN": "जल चक्र। आइए देखें सूरज की गर्मी पानी को भाप, बादल और बारिश में कैसे बदलती है।",
+        },
+        "accessible_text": {
+            "en-IN": "Water Cycle (Class 3, 12 minutes). Evaporation, condensation, and precipitation.",
+            "hi-IN": "जल चक्र (कक्षा 3, 12 मिनट)। वाष्पीकरण, संघनन और वर्षा।",
+        },
+        "learning_objectives": [
+            "Explain how warm sunlight turns water into vapor.",
+            "Describe how cooled vapor forms clouds.",
+            "Recognize why heavy drops fall back as rain.",
+        ],
+        "tactile_prep_spoken": "Optional: with a grown-up, feel a cool lid held briefly over warm water to sense droplets.",
+        "tactile_prep_accessible": "Optional tactile material: warm water bowl and cool lid with adult supervision.",
+        "available_modes": ["listen", "explore", "read_touch"],
+        "sections": [
+            {
+                "id": "wc-sec-1",
+                "order": 1,
+                "title": "Heating & Evaporation",
+                "spoken_text": "When the warm sun shines on a puddle, the water warms up and turns into invisible water vapor that floats up into the sky.",
+                "accessible_text": "Evaporation: Warm sunlight heats liquid water in puddles, rivers, and lakes. Water turns into vapor and rises.",
+                "braille_text": "1. Evaporation: Sun warms water. Water rises as vapor.",
+                "tactile_activity": "Optional: Feel gentle warmth near a warm cup with adult supervision.",
+            },
+            {
+                "id": "wc-sec-2",
+                "order": 2,
+                "title": "Cooling & Condensation",
+                "spoken_text": "High in the sky, cool air turns water vapor back into tiny droplets that huddle together to form fluffy clouds.",
+                "accessible_text": "Condensation: Cool air turns rising water vapor into tiny liquid droplets that gather to form clouds.",
+                "braille_text": "2. Condensation: Vapor cools high up. Drops make clouds.",
+                "tactile_activity": "Optional: Feel cool droplets on the outside of a chilled glass.",
+            },
+            {
+                "id": "wc-sec-3",
+                "order": 3,
+                "title": "Precipitation (Rain)",
+                "spoken_text": "When lots of tiny droplets join together inside a cloud, they grow heavy and fall back to Earth as rain.",
+                "accessible_text": "Precipitation: Heavy droplets inside clouds fall back to Earth as rain, refilling rivers, ponds, and puddles.",
+                "braille_text": "3. Precipitation: Heavy drops fall as rain.",
+                "tactile_activity": "Optional: Tap fingers softly on a table to mimic falling rain.",
+            },
+        ],
+    },
+    "les-fractions": {
+        "id": "les-fractions",
+        "subject_id": "sub-math",
+        "title": {"en-IN": "Understanding Fractions", "hi-IN": "भिन्न की समझ"},
+        "description": {
+            "en-IN": "Understand halves and quarters by sharing equally.",
+            "hi-IN": "बराबर बाँटकर आधा और चौथाई समझें।",
+        },
+        "class_level": "Class 3",
+        "estimated_minutes": 10,
+        "display_order": 1,
+        "supported_languages": ["en-IN", "hi-IN"],
+        "spoken_text": {
+            "en-IN": "Understanding Fractions. Today we will learn how one whole splits into equal parts.",
+            "hi-IN": "भिन्न की समझ। आज हम सीखेंगे कि एक पूरी चीज़ को बराबर हिस्सों में कैसे बाँटते हैं।",
+        },
+        "accessible_text": {
+            "en-IN": "Understanding Fractions (Class 3, 10 minutes). Equal parts of a whole.",
+            "hi-IN": "भिन्न की समझ (कक्षा 3, 10 मिनट)। पूरे के बराबर हिस्से।",
+        },
+        "learning_objectives": [
+            "Identify one whole split into 2 equal halves.",
+            "Identify one whole split into 4 equal quarters.",
+            "Distinguish equal parts from unequal parts.",
+        ],
+        "tactile_prep_spoken": "Optional: fold a square sheet of paper once in half to feel two equal parts.",
+        "tactile_prep_accessible": "Optional tactile material: a square sheet of paper folded into halves or quarters.",
+        "available_modes": ["listen", "explore", "read_touch"],
+        "sections": [
+            {
+                "id": "fr-sec-1",
+                "order": 1,
+                "title": "One Whole and Two Halves",
+                "spoken_text": "Share one round roti fairly between two friends. Each equal part is called one half.",
+                "accessible_text": "One Half (1/2): Dividing one whole into 2 equal parts produces two halves.",
+                "braille_text": "1. One whole cut into 2 equal parts = 1/2 each.",
+                "tactile_activity": "Optional: Fold paper once in half and feel both equal sides.",
+            },
+            {
+                "id": "fr-sec-2",
+                "order": 2,
+                "title": "Four Equal Quarters",
+                "spoken_text": "Fold that paper in half again to make 4 equal parts. Each part is called one quarter.",
+                "accessible_text": "One Quarter (1/4): Dividing one whole into 4 equal parts produces four quarters.",
+                "braille_text": "2. One whole cut into 4 equal parts = 1/4 each.",
+                "tactile_activity": "Optional: Unfold your folded paper and count all 4 equal sections.",
+            },
+        ],
+    },
+    "les-hindi-story": {
+        "id": "les-hindi-story",
+        "subject_id": "sub-hindi",
+        "title": {"en-IN": "Story Comprehension", "hi-IN": "कहानी की समझ"},
+        "description": {
+            "en-IN": "Listen to a short story about sharing and kindness.",
+            "hi-IN": "बाँटने और दयालुता की एक छोटी कहानी सुनें।",
+        },
+        "class_level": "Class 3",
+        "estimated_minutes": 8,
+        "display_order": 1,
+        "supported_languages": ["hi-IN", "en-IN"],
+        "spoken_text": {
+            "en-IN": "Story Comprehension. Listen carefully to our story about a kind sparrow.",
+            "hi-IN": "कहानी की समझ। आइए एक दयालु छोटी चिड़िया की कहानी सुनते हैं।",
+        },
+        "accessible_text": {
+            "en-IN": "Story Comprehension (Class 3, 8 minutes). Main character, events, and moral.",
+            "hi-IN": "कहानी की समझ (कक्षा 3, 8 मिनट)। मुख्य पात्र, घटनाएँ और सीख।",
+        },
+        "learning_objectives": [
+            "Identify the main character.",
+            "Recall key events in the story.",
+            "State the moral of the story.",
+        ],
+        "tactile_prep_spoken": None,
+        "tactile_prep_accessible": None,
+        "available_modes": ["listen", "explore", "read_touch"],
+        "sections": [
+            {
+                "id": "hi-sec-1",
+                "order": 1,
+                "title": "The Kind Sparrow",
+                "spoken_text": "During winter, a kind little sparrow shared seeds with her friends so everyone stayed happy.",
+                "accessible_text": "Story: A kind sparrow shared seeds with her friends during winter.",
+                "braille_text": "1. Kind sparrow shares seeds with friends.",
+                "tactile_activity": None,
+            },
+            {
+                "id": "hi-sec-2",
+                "order": 2,
+                "title": "What We Learned",
+                "spoken_text": "Helping and sharing with friends makes everyone feel warm and joyful together.",
+                "accessible_text": "Moral: Sharing and kindness bring joy to everyone.",
+                "braille_text": "2. Moral: Sharing and kindness bring joy.",
+                "tactile_activity": None,
+            },
+        ],
+    },
+    "les-english-vocab": {
+        "id": "les-english-vocab",
+        "subject_id": "sub-english",
+        "title": {"en-IN": "Vocabulary and Sentences", "hi-IN": "शब्दावली और वाक्य"},
+        "description": {
+            "en-IN": "Learn describing words and build simple spoken sentences.",
+            "hi-IN": "नए विशेषण शब्द सीखें और सरल वाक्य बनाएं।",
+        },
+        "class_level": "Class 3",
+        "estimated_minutes": 8,
+        "display_order": 1,
+        "supported_languages": ["en-IN", "hi-IN"],
+        "spoken_text": {
+            "en-IN": "Vocabulary and Sentences. Explore describing words using everyday sounds.",
+            "hi-IN": "शब्दावली और वाक्य। रोज़मर्रा की आवाज़ों से नए शब्द सीखें।",
+        },
+        "accessible_text": {
+            "en-IN": "Vocabulary and Sentences (Class 3, 8 minutes). Meanings, sentences, and opposites.",
+            "hi-IN": "शब्दावली और वाक्य (कक्षा 3, 8 मिनट)। अर्थ, वाक्य और विलोम शब्द।",
+        },
+        "learning_objectives": [
+            "Understand describing words like 'gentle' and 'harsh'.",
+            "Use new words inside simple sentences.",
+            "Identify opposite words.",
+        ],
+        "tactile_prep_spoken": None,
+        "tactile_prep_accessible": None,
+        "available_modes": ["listen", "explore", "read_touch"],
+        "sections": [
+            {
+                "id": "en-sec-1",
+                "order": 1,
+                "title": "Describing Words",
+                "spoken_text": "Gentle rain makes a soft tapping sound. Loud thunder makes a booming sound.",
+                "accessible_text": "Describing words: 'gentle' means soft and calm; 'harsh' is its opposite.",
+                "braille_text": "1. gentle = soft, calm. Opposite = harsh.",
+                "tactile_activity": None,
+            },
+            {
+                "id": "en-sec-2",
+                "order": 2,
+                "title": "Using Words in Sentences",
+                "spoken_text": "Let us put gentle in a sentence: The gentle rain made a soft sound on the window.",
+                "accessible_text": "Example sentence: The gentle rain made a soft sound on the window.",
+                "braille_text": "2. The gentle rain made a soft sound.",
+                "tactile_activity": None,
+            },
+        ],
+    },
+}
+
+SIMULATIONS: Dict[str, List[Dict[str, Any]]] = {
+    "les-water-cycle": [
+        {
+            "id": "heating",
+            "order": 1,
+            "title": "Stage 1: Sunlight Warms the Water",
+            "prompt": "The sun shines on a cool puddle. What do you predict happens next?",
+            "action_label": "Warm the Water",
+            "outcome_title": "Water Receives Heat",
+            "outcome_explanation": "The puddle warms up and prepares to turn into water vapor.",
+            "sound_fx_key": "warm_breeze",
+            "next_stage_id": "evaporation",
+            "predictions": [
+                {"id": "warm_up", "label": "The water will warm up", "is_correct": True, "feedback": "Good prediction! Sunlight gives heat energy to the water."},
+                {"id": "turn_ice", "label": "The water will freeze into ice", "is_correct": False, "feedback": "Not quite. Heat makes water warmer, not colder."},
+            ],
+        },
+        {
+            "id": "evaporation",
+            "order": 2,
+            "title": "Stage 2: Evaporation",
+            "prompt": "Now the water is warm. What happens when it keeps heating?",
+            "action_label": "Let Water Evaporate",
+            "outcome_title": "Evaporation Occurred",
+            "outcome_explanation": "Liquid water turns into invisible water vapor and rises into the sky.",
+            "sound_fx_key": "steam_whoosh",
+            "next_stage_id": "cooling",
+            "predictions": [
+                {"id": "rise_vapor", "label": "It turns into vapor and rises", "is_correct": True, "feedback": "Yes! Rising vapor is called evaporation."},
+                {"id": "sink_rock", "label": "It turns into a rock", "is_correct": False, "feedback": "Good try! Water stays water—it rises as vapor."},
+            ],
+        },
+        {
+            "id": "cooling",
+            "order": 3,
+            "title": "Stage 3: Water Vapour Cools",
+            "prompt": "Water vapor reaches cool air high in the sky. What happens?",
+            "action_label": "Cool the Vapor",
+            "outcome_title": "Vapor Cooled Down",
+            "outcome_explanation": "Cool air slows vapor down and turns it back into tiny droplets.",
+            "sound_fx_key": "cool_wind",
+            "next_stage_id": "condensation",
+            "predictions": [
+                {"id": "tiny_drops", "label": "It turns into tiny droplets", "is_correct": True, "feedback": "Correct! Cooling turns vapor into tiny water drops."},
+                {"id": "disappear_forever", "label": "It disappears forever", "is_correct": False, "feedback": "Actually, water is still there—cooling turns it into droplets."},
+            ],
+        },
+        {
+            "id": "condensation",
+            "order": 4,
+            "title": "Stage 4: Condensation Forms Clouds",
+            "prompt": "Millions of tiny droplets gather together. What do they form?",
+            "action_label": "Form a Cloud",
+            "outcome_title": "Cloud Formed (Condensation)",
+            "outcome_explanation": "Tiny droplets huddle together to create fluffy clouds.",
+            "sound_fx_key": "cloud_chime",
+            "next_stage_id": "precipitation",
+            "predictions": [
+                {"id": "clouds", "label": "They form clouds", "is_correct": True, "feedback": "Spot on! Droplets group together to form clouds."},
+                {"id": "leaves", "label": "They form tree leaves", "is_correct": False, "feedback": "Not quite. Water droplets in the sky make clouds."},
+            ],
+        },
+        {
+            "id": "precipitation",
+            "order": 5,
+            "title": "Stage 5: Precipitation (Rain)",
+            "prompt": "The cloud becomes heavy with droplets. What happens next?",
+            "action_label": "Make It Rain",
+            "outcome_title": "Precipitation Occurred!",
+            "outcome_explanation": "Heavy drops fall back down as rain, completing the water cycle!",
+            "sound_fx_key": "gentle_rain",
+            "next_stage_id": None,
+            "predictions": [
+                {"id": "falls_rain", "label": "Water falls down as rain", "is_correct": True, "feedback": "Wonderful! Heavy drops falling as rain is precipitation."},
+                {"id": "flies_space", "label": "Drops fly to outer space", "is_correct": False, "feedback": "Close thinking! Gravity pulls heavy drops down as rain."},
+            ],
+        },
+    ],
+    "les-fractions": [
+        {
+            "id": "whole",
+            "order": 1,
+            "title": "Stage 1: One Whole Roti",
+            "prompt": "We have 1 whole roti to share equally between 2 friends.",
+            "action_label": "Cut into 2 Equal Parts",
+            "outcome_title": "Two Halves Created",
+            "outcome_explanation": "Each friend receives 1 out of 2 equal parts, called one half (1/2).",
+            "sound_fx_key": "soft_snip",
+            "next_stage_id": "quarters",
+            "predictions": [
+                {"id": "half", "label": "Each gets one half (1/2)", "is_correct": True, "feedback": "Yes! Two equal parts mean halves."},
+                {"id": "two_wholes", "label": "Each gets two wholes", "is_correct": False, "feedback": "Good try! Sharing splits one whole into smaller equal parts."},
+            ],
+        },
+        {
+            "id": "quarters",
+            "order": 2,
+            "title": "Stage 2: Share Among 4 Friends",
+            "prompt": "Now 2 more friends join! Cut each half equally again.",
+            "action_label": "Cut into 4 Equal Parts",
+            "outcome_title": "Four Quarters Created",
+            "outcome_explanation": "Each friend receives 1 out of 4 equal parts, called one quarter (1/4).",
+            "sound_fx_key": "state_advance",
+            "next_stage_id": None,
+            "predictions": [
+                {"id": "quarter", "label": "Each gets one quarter (1/4)", "is_correct": True, "feedback": "Great job! Four equal parts mean quarters."},
+                {"id": "one_half", "label": "Each still gets one half", "is_correct": False, "feedback": "When 4 friends share fairly, each piece is smaller: one quarter."},
+            ],
+        },
+    ],
+}
+
+TUTOR_ENTRIES: Dict[str, List[Dict[str, Any]]] = {
+    "les-water-cycle": [
+        {"keywords": ["evaporat", "vapor", "vapour", "वाष्पीकरण", "भाप"], "en_q": "What is evaporation?", "hi_q": "वाष्पीकरण क्या है?", "en_a": "Evaporation happens when the warm sun heats water and turns it into invisible vapor that rises into the sky.", "hi_a": "जब सूरज की गर्मी पानी को गर्म करती है, तो वह भाप बनकर हवा में ऊपर उड़ जाता है। इसे वाष्पीकरण कहते हैं।"},
+        {"keywords": ["cloud", "condens", "बादल", "संघनन"], "en_q": "How are clouds formed?", "hi_q": "बादल कैसे बनते हैं?", "en_a": "Rising water vapor cools high up in the sky and turns into tiny drops that huddle together to form clouds.", "hi_a": "जब भाप आसमान में ठंडी होती है, तो छोटी बूँदें मिलकर बादल बनाती हैं।"},
+        {"keywords": ["rain", "precipit", "बारिश", "वर्षा"], "en_q": "Why does it rain?", "hi_q": "बारिश क्यों होती है?", "en_a": "Tiny water drops in a cloud join together, get heavy, and fall down to Earth as rain.", "hi_a": "बादल के अंदर छोटी बूँदें मिलकर भारी हो जाती हैं और बारिश बनकर धरती पर गिरती हैं।"},
+        {"keywords": ["where", "collect", "go", "कहाँ"], "en_q": "Where does rainwater go?", "hi_q": "बारिश का पानी कहाँ जाता है?", "en_a": "Rainwater collects in puddles, rivers, ponds, and soil, and then the water cycle begins again.", "hi_a": "बारिश का पानी तालाब, नदी, मिट्टी और गड्ढों में जमा होता है और फिर चक्र दोबारा शुरू होता है।"},
+    ],
+    "les-fractions": [
+        {"keywords": ["fraction", "भिन्न"], "en_q": "What is a fraction?", "hi_q": "भिन्न क्या होती है?", "en_a": "A fraction represents equal parts of one whole thing.", "hi_a": "भिन्न किसी एक पूरी चीज़ के बराबर हिस्सों को दर्शाती है।"},
+        {"keywords": ["half", "1/2", "आधा"], "en_q": "What is one half?", "hi_q": "आधा क्या होता है?", "en_a": "One half is one out of two equal parts of a whole.", "hi_a": "दो बराबर भागों में से एक भाग आधा कहलाता है।"},
+        {"keywords": ["four", "quarter", "1/4", "चौथाई"], "en_q": "What happens when we divide something into four equal parts?", "hi_q": "चार बराबर भागों में बाँटने पर क्या होता है?", "en_a": "Each equal part is called one quarter (1/4).", "hi_a": "हर बराबर भाग को एक चौथाई (1/4) कहते हैं।"},
+    ],
+    "les-hindi-story": [
+        {"keywords": ["character", "who", "पात्र", "कौन"], "en_q": "Who is the main character?", "hi_q": "मुख्य पात्र कौन है?", "en_a": "The main character is the kind little sparrow.", "hi_a": "मुख्य पात्र एक दयालु छोटी चिड़िया है।"},
+        {"keywords": ["happen", "story", "क्या हुआ"], "en_q": "What happened in the story?", "hi_q": "कहानी में क्या हुआ?", "en_a": "The sparrow shared seeds with her friends during winter.", "hi_a": "सर्दी में चिड़िया ने दोस्तों के साथ दाने बाँटे।"},
+        {"keywords": ["learn", "moral", "सीख"], "en_q": "What can we learn from the story?", "hi_q": "हम कहानी से क्या सीखते हैं?", "en_a": "Sharing and kindness bring joy to everyone.", "hi_a": "बाँटना और दयालु होना सबको खुश रखता है।"},
+    ],
+    "les-english-vocab": [
+        {"keywords": ["mean", "meaning", "अर्थ"], "en_q": "What does this word mean?", "hi_q": "इस शब्द का क्या अर्थ है?", "en_a": "'Gentle' means soft, calm, and kind.", "hi_a": "'Gentle' का मतलब कोमल और शांत होता है।"},
+        {"keywords": ["sentence", "वाक्य"], "en_q": "Can you use this word in a sentence?", "hi_q": "क्या आप इसे वाक्य में प्रयोग कर सकते हैं?", "en_a": "The gentle rain made a soft tapping sound on the window.", "hi_a": "हल्की (gentle) बारिश ने खिड़की पर धीमी आवाज़ की।"},
+        {"keywords": ["simple", "easy", "आसान"], "en_q": "Can you explain it in simpler words?", "hi_q": "इसे आसान शब्दों में समझाएं?", "en_a": "'Gentle' just means soft and quiet, not loud or rough.", "hi_a": "'Gentle' का आसान मतलब मुलायम और धीमा है।"},
+    ],
+}
+
+QUIZZES: Dict[str, Dict[str, Any]] = {
+    "les-water-cycle": {
+        "quiz_id": "quiz-water-cycle",
+        "title": {"en-IN": "Water Cycle Quiz", "hi-IN": "जल चक्र प्रश्नोत्तरी"},
+        "questions": [
+            {"id": "q-wc-1", "en_text": "What happens when the Sun heats water?", "hi_text": "जब सूरज पानी को गर्म करता है तो क्या होता है?", "en_options": ["It evaporates into water vapour", "It turns into stones", "It disappears forever"], "hi_options": ["वह भाप बनकर उड़ जाता है", "वह पत्थर बन जाता है", "वह गायब हो जाता है"], "en_answer": "It evaporates into water vapour", "hi_answer": "वह भाप बनकर उड़ जाता है", "en_hint": "Think about steam rising from warm water.", "hi_hint": "गर्म पानी से उठती भाप के बारे में सोचिए।", "en_exp": "Sunlight heats water and turns it into rising vapour.", "hi_exp": "सूरज की गर्मी पानी को भाप में बदलती है।"},
+            {"id": "q-wc-2", "en_text": "What forms when water vapour cools?", "hi_text": "पानी की भाप ठंडी होने पर क्या बनता है?", "en_options": ["Clouds", "Sand", "Leaves"], "hi_options": ["बादल", "रेत", "पत्ते"], "en_answer": "Clouds", "hi_answer": "बादल", "en_hint": "Tiny cooled drops gather in the sky.", "hi_hint": "आसमान में ठंडी बूँदें मिलकर क्या बनाती हैं?", "en_exp": "Cooled water vapour creates clouds.", "hi_exp": "भाप ठंडी होकर बादल बनाती है।"},
+            {"id": "q-wc-3", "en_text": "What is precipitation?", "hi_text": "वर्षा किसे कहते हैं?", "en_options": ["Water falling from clouds as rain", "Water turning into wind", "Clouds turning into trees"], "hi_options": ["बादलों से बारिश बनकर पानी गिरना", "पानी का हवा बनना", "बादलों का पेड़ बनना"], "en_answer": "Water falling from clouds as rain", "hi_answer": "बादलों से बारिश बनकर पानी गिरना", "en_hint": "Think about heavy drops coming down.", "hi_hint": "भारी बूँदें बादलों से नीचे कैसे आती हैं?", "en_exp": "Precipitation is rain falling from clouds.", "hi_exp": "बादलों से बारिश गिरने को वर्षा कहते हैं।"},
+            {"id": "q-wc-4", "en_text": "Where does rainwater collect?", "hi_text": "बारिश का पानी कहाँ इकट्ठा होता है?", "en_options": ["In rivers, ponds, and puddles", "Only inside books", "On the moon"], "hi_options": ["नदियों, तालाबों और गड्ढों में", "किताबों में", "चाँद पर"], "en_answer": "In rivers, ponds, and puddles", "hi_answer": "नदियों, तालाबों और गड्ढों में", "en_hint": "Think of natural water bodies on Earth.", "hi_hint": "धरती पर पानी कहाँ जमा होता है?", "en_exp": "Rainwater collects in rivers, ponds, soil, and puddles.", "hi_exp": "बारिश का पानी नदी, तालाब और ज़मीन में जमा होता है।"},
+        ],
+    },
+    "les-fractions": {
+        "quiz_id": "quiz-fractions",
+        "title": {"en-IN": "Fractions Quiz", "hi-IN": "भिन्न प्रश्नोत्तरी"},
+        "questions": [
+            {"id": "q-fr-1", "en_text": "What does a fraction represent?", "hi_text": "भिन्न क्या दर्शाती है?", "en_options": ["Equal parts of a whole", "Only big numbers", "Color of a shape"], "hi_options": ["एक पूरी चीज़ के बराबर हिस्से", "बड़ी संख्याएँ", "आकार का रंग"], "en_answer": "Equal parts of a whole", "hi_answer": "एक पूरी चीज़ के बराबर हिस्से", "en_hint": "Think about sharing a roti fairly.", "hi_hint": "रोटी को बराबर बाँटने के बारे में सोचिए।", "en_exp": "Fractions show equal parts of one whole.", "hi_exp": "भिन्न पूरे के बराबर हिस्सों को बताती है।"},
+            {"id": "q-fr-2", "en_text": "What is one half?", "hi_text": "आधा क्या होता है?", "en_options": ["One out of two equal parts", "One out of ten parts", "Two whole items"], "hi_options": ["दो बराबर भागों में से एक भाग", "दस भागों में से एक", "दो पूरी चीज़ें"], "en_answer": "One out of two equal parts", "hi_answer": "दो बराबर भागों में से एक भाग", "en_hint": "Fold one paper into 2 equal sides.", "hi_hint": "कागज़ को दो बराबर हिस्सों में मोड़ें।", "en_exp": "One half (1/2) is 1 of 2 equal parts.", "hi_exp": "दो बराबर भागों में से एक भाग आधा कहलाता है।"},
+            {"id": "q-fr-3", "en_text": "If something is divided into four equal parts, what is each part called?", "hi_text": "चार बराबर भागों में से हर भाग क्या कहलाता है?", "en_options": ["One quarter", "One half", "One whole"], "hi_options": ["एक चौथाई", "आधा", "एक पूरा"], "en_answer": "One quarter", "hi_answer": "एक चौथाई", "en_hint": "Four equal parts make quarters.", "hi_hint": "चार बराबर हिस्से चौथाई होते हैं।", "en_exp": "One of four equal parts is one quarter (1/4).", "hi_exp": "चार बराबर भागों में से एक भाग एक चौथाई (1/4) होता है।"},
+        ],
+    },
+    "les-hindi-story": {
+        "quiz_id": "quiz-hindi-story",
+        "title": {"en-IN": "Story Comprehension Quiz", "hi-IN": "कहानी प्रश्नोत्तरी"},
+        "questions": [
+            {"id": "q-hi-1", "en_text": "Who is the main character?", "hi_text": "मुख्य पात्र कौन है?", "en_options": ["The kind sparrow", "A sleepy frog", "A toy train"], "hi_options": ["दयालु चिड़िया", "सोता हुआ मेंढक", "खिलौना ट्रेन"], "en_answer": "The kind sparrow", "hi_answer": "दयालु चिड़िया", "en_hint": "Think of the bird who shared seeds.", "hi_hint": "जिसने दाने बाँटे।", "en_exp": "The kind sparrow is the main character.", "hi_exp": "दयालु चिड़िया मुख्य पात्र है।"},
+            {"id": "q-hi-2", "en_text": "What happened in the story?", "hi_text": "कहानी में क्या हुआ?", "en_options": ["The sparrow shared seeds", "Nobody spoke", "Everyone forgot winter"], "hi_options": ["चिड़िया ने दाने बाँटे", "किसी ने बात नहीं की", "सब भूल गए"], "en_answer": "The sparrow shared seeds", "hi_answer": "चिड़िया ने दाने बाँटे", "en_hint": "Remember what she did during winter.", "hi_hint": "सर्दी में चिड़िया ने क्या किया?", "en_exp": "She shared seeds with her friends.", "hi_exp": "चिड़िया ने दोस्तों के साथ दाने बाँटे।"},
+            {"id": "q-hi-3", "en_text": "What lesson did the story teach?", "hi_text": "कहानी से क्या सीख मिली?", "en_options": ["Sharing brings joy", "Never help others", "Hide everything"], "hi_options": ["बाँटना खुशी देता है", "मदद मत करो", "सब छिपा रखो"], "en_answer": "Sharing brings joy", "hi_answer": "बाँटना खुशी देता है", "en_hint": "How did friends feel at the end?", "hi_hint": "अंत में दोस्तों को कैसा लगा?", "en_exp": "Sharing and kindness bring joy.", "hi_exp": "दया और सहयोग से सब खुश रहते हैं।"},
+        ],
+    },
+    "les-english-vocab": {
+        "quiz_id": "quiz-english-vocab",
+        "title": {"en-IN": "Vocabulary Quiz", "hi-IN": "शब्दावली प्रश्नोत्तरी"},
+        "questions": [
+            {"id": "q-en-1", "en_text": "What does 'gentle' mean?", "hi_text": "'gentle' का अर्थ क्या है?", "en_options": ["Soft and calm", "Very loud", "Very sharp"], "hi_options": ["कोमल और शांत", "बहुत तेज़", "बहुत नुकीला"], "en_answer": "Soft and calm", "hi_answer": "कोमल और शांत", "en_hint": "Think of soft rain.", "hi_hint": "हल्की बारिश की आवाज़ सोचें।", "en_exp": "'Gentle' means soft and calm.", "hi_exp": "'Gentle' का मतलब कोमल और शांत है।"},
+            {"id": "q-en-2", "en_text": "Which sentence uses 'gentle' correctly?", "hi_text": "कौन सा वाक्य 'gentle' का सही प्रयोग करता है?", "en_options": ["The gentle rain made a soft sound.", "She gentle the book.", "Gentle runs a bike."], "hi_options": ["The gentle rain made a soft sound.", "She gentle the book.", "Gentle runs a bike."], "en_answer": "The gentle rain made a soft sound.", "hi_answer": "The gentle rain made a soft sound.", "en_hint": "Choose the sentence describing rain.", "hi_hint": "जो बारिश का वर्णन करे।", "en_exp": "'Gentle' describes the rain.", "hi_exp": "इस वाक्य में 'gentle' बारिश की विशेषता बताता है।"},
+            {"id": "q-en-3", "en_text": "What is the opposite of 'gentle'?", "hi_text": "'gentle' का विलोम क्या है?", "en_options": ["Harsh", "Soft", "Calm"], "hi_options": ["कठोर (Harsh)", "कोमल", "शांत"], "en_answer": "Harsh", "hi_answer": "कठोर (Harsh)", "en_hint": "Pick the word that does NOT mean soft.", "hi_hint": "जो कोमल का उल्टा हो।", "en_exp": "'Harsh' is the opposite of 'gentle'.", "hi_exp": "'Harsh' शब्द 'gentle' का विलोम है।"},
+        ],
+    },
+}

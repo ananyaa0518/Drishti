@@ -1,29 +1,15 @@
+from fastapi import APIRouter
 
-from fastapi import APIRouter, HTTPException
-from app.db.supabase import supabase
+from app.repositories.mock_repositories import curriculum_repo
+from app.schemas.demo import SubjectOut
 
 router = APIRouter()
 
 
 @router.get("/subjects")
 def get_subjects():
-    try:
-        response = (
-            supabase.table("subjects")
-            .select("*")
-            .eq("is_published", True)
-            .order("display_order")
-            .execute()
-        )
-
-        return {
-            "status": "success",
-            "subjects": response.data
-        }
-
-    except Exception as e:
-        print("Supabase error:", str(e))
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
+    subjects = [SubjectOut(**s) for s in curriculum_repo.list_subjects()]
+    return {
+        "status": "success",
+        "subjects": [s.model_dump() for s in subjects],
+    }

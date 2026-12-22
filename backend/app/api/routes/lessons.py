@@ -1,5 +1,12 @@
 from fastapi import APIRouter, HTTPException, Query
-from app.db.supabase import supabase
+
+from app.repositories.mock_repositories import curriculum_repo
+from app.schemas.demo import (
+    LanguageCode,
+    LessonDetailOut,
+    LessonSectionOut,
+    LessonSummaryOut,
+)
 
 router = APIRouter()
 
@@ -7,55 +14,62 @@ router = APIRouter()
 @router.get("/lessons/{subject_id}")
 def get_lessons(
     subject_id: str,
-    language: str = Query(default="en-IN")
+    language: LanguageCode = Query(default="en-IN"),
 ):
-    if language not in ["en-IN", "hi-IN"]:
-        raise HTTPException(
-            status_code=400,
-            detail="Unsupported language"
-        )
+    if curriculum_repo.get_subject(subject_id) is None:
+        raise HTTPException(status_code=404, detail="Subject not found")
 
-    try:
-        response = (
-            supabase.table("lessons")
-            .select(
-                "id, title, class_level, estimated_minutes, "
-                "difficulty, lesson_translations(*)"
-            )
-            .eq("subject_id", subject_id)
-            .eq("is_published", True)
-            .execute()
-        )
+    items = curriculum_repo.list_lessons_by_subject(subject_id)
+    lessons = [
+        LessonSummaryOut(
+            id=l["id"],
+            subject_id=l["subject_id"],
+            title=l["title"][language],
+            description=l["description"][language],
+            class_level=l["class_level"],
+            estimated_minutes=l["estimated_minutes"],
+            display_order=l["display_order"],
+            supported_languages=l["supported_languages"],
+            spoken_text=l["spoken_text"][language],
+            accessible_text=l["accessible_text"][language],
+        ).model_dump()
+        for l in items
+    ]
+    return {
+        "status": "success",
+        "language": language,
+        "lessons": lessons,
+    }
 
-        lessons = []
 
-        for lesson in response.data:
-            translations = [
-                item for item in lesson.get("lesson_translations", [])
-                if item["language_code"] == language
-            ]
+@router.get("/lesson/{lesson_id}")
+def get_lesson_detail(
+    lesson_id: str,
+    language: LanguageCode = Query(default="en-IN"),
+):
+    lesson = curriculum_repo.get_lesson(lesson_id)
+    if lesson is None:
+        raise HTTPException(status_code=404, detail="Lesson not found")
 
-            if translations:
-                translation = translations[0]
-                lessons.append({
-                    "id": lesson["id"],
-                    "title": translation["title"],
-                    "explanation": translation["explanation"],
-                    "instructions": translation["instructions"],
-                    "class_level": lesson["class_level"],
-                    "estimated_minutes": lesson["estimated_minutes"],
-                    "difficulty": lesson["difficulty"]
-                })
-
-        return {
-            "status": "success",
-            "language": language,
-            "lessons": lessons
-        }
-
-    except Exception as e:
-        print("LESSON API ERROR:", repr(e))
-        raise HTTPException(
-            status_code=500,
-            detail="Unable to retrieve lessons"
-        )
+    detail = LessonDetailOut(
+        id=lesson["id"],
+        subject_id=lesson["subject_id"],
+        title=lesson["title"][language],
+        description=lesson["description"][language],
+        class_level=lesson["class_level"],
+        estimated_minutes=lesson["estimated_minutes"],
+        display_order=lesson["display_order"],
+        supported_languages=lesson["supported_languages"],
+        spoken_text=lesson["spoken_text"][language],
+        accessible_text=lesson["accessible_text"][language],
+        learning_objectives=lesson["learning_objectives"],
+        tactile_prep_spoken=lesson.get("tactile_prep_spoken"),
+        tactile_prep_accessible=lesson.get("tactile_prep_accessible"),
+        available_modes=lesson["available_modes"],
+        sections=[LessonSectionOut(**s) for s in lesson["sections"]],
+        has_simulation=bool(curriculum_repo.get_simulation_stages(lesson_id)),
+    )
+    return {
+        "status": "success",
+        "lesson": detail.model_dump(),
+    }
