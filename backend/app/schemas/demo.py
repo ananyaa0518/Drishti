@@ -127,7 +127,7 @@ class TutorMessageOut(BaseModel):
     accessible_text: str
     language: LanguageCode
     matched: Optional[bool] = None
-    provider: Literal["mock", "mistral"] = "mock"
+    provider: Literal["mock", "mistral", "ollama", "user"] = "mock"
     error_code: Optional[str] = None
     created_at: datetime
 
@@ -147,9 +147,9 @@ class VoiceTranscribeIn(BaseModel):
 class VoiceTranscribeOut(BaseModel):
     transcript: str
     language: LanguageCode
-    confidence: float
+    confidence: Optional[float] = None
     needs_retry: bool
-    provider: Literal["mock", "sarvam"] = "mock"
+    provider: Literal["mock", "gnani"] = "mock"
     error_code: Optional[str] = None
     note: Optional[str] = None
 
@@ -168,7 +168,7 @@ class VoiceSynthesizeOut(BaseModel):
     audio_bytes_length: Optional[int] = None
     spoken_text: str
     language: LanguageCode
-    provider: Literal["mock", "sarvam"] = "mock"
+    provider: Literal["mock", "gnani"] = "mock"
     error_code: Optional[str] = None
     note: Optional[str] = None
 
@@ -252,3 +252,6 @@ class ProgressSummaryOut(BaseModel):
     lessons: List[LessonProgressOut]
     quiz_results: List[QuizResultSummaryOut]
     metadata: Dict[str, Any] = Field(default_factory=dict)
+    
+class VoiceAskIn(VoiceTranscribeIn):
+    session_id: str

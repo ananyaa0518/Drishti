@@ -34,6 +34,7 @@ class Settings:
         self.MISTRAL_API_KEY: Optional[str] = os.getenv("MISTRAL_API_KEY") or None
         self.MISTRAL_MODEL: str = os.getenv("MISTRAL_MODEL", "mistral-small-latest")
         self.SARVAM_API_KEY: Optional[str] = os.getenv("SARVAM_API_KEY") or None
+        self.GNANI_API_KEY: Optional[str] = os.getenv("GNANI_API_KEY") or None
         self.SARVAM_STT_MODEL: str = os.getenv("SARVAM_STT_MODEL", "saaras:v4")
         self.SARVAM_TTS_MODEL: str = os.getenv("SARVAM_TTS_MODEL", "bulbul:v4-flash")
         self.SARVAM_TTS_SPEAKER_EN: str = os.getenv(
@@ -42,10 +43,23 @@ class Settings:
         self.SARVAM_TTS_SPEAKER_HI: str = os.getenv(
             "SARVAM_TTS_SPEAKER_HI", "simran_en_customer"
         )
+        self.OLLAMA_BASE_URL: str = os.getenv(
+            "OLLAMA_BASE_URL",
+            "http://localhost:11434"
+    )
+
+        self.OLLAMA_MODEL: str = os.getenv(
+            "OLLAMA_MODEL",
+            "mistral:latest"
+        )
 
     @property
     def supabase_configured(self) -> bool:
         return bool(self.SUPABASE_URL and self.SUPABASE_SECRET_KEY)
+
+    @property
+    def gnani_configured(self) -> bool:
+        return bool(self.GNANI_API_KEY)
 
     @property
     def mistral_configured(self) -> bool:
@@ -54,6 +68,10 @@ class Settings:
     @property
     def sarvam_configured(self) -> bool:
         return bool(self.SARVAM_API_KEY)
+    
+    @property
+    def ollama_configured(self) -> bool:
+        return bool(self.OLLAMA_BASE_URL and self.OLLAMA_MODEL)
 
 
 settings = Settings()
