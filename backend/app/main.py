@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import health, subjects, lessons
+from app.api.routes import health, subjects, lessons, auth
 
 app = FastAPI(
     title="Drishti API",
@@ -20,7 +20,7 @@ app.add_middleware(
 app.include_router(health.router, prefix="/api", tags=["Health"])
 app.include_router(subjects.router, prefix="/api", tags=["Subjects"])
 app.include_router(lessons.router, prefix="/api", tags=["Lessons"])
-
+app.include_router(auth.router, prefix="/api", tags=["Authentication"])
 
 @app.get("/")
 def home():
