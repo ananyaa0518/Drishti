@@ -1,3 +1,4 @@
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -76,6 +77,7 @@ class DrishtiApiClient {
     String path, {
     Map<String, dynamic>? body,
     Map<String, String>? queryParameters,
+    Duration? requestTimeout,
   }) async {
     try {
       final response = await _client
@@ -84,7 +86,7 @@ class DrishtiApiClient {
             headers: _headers,
             body: body == null ? null : jsonEncode(body),
           )
-          .timeout(timeout);
+          .timeout(requestTimeout ?? timeout);
       return _decodeResponse(response);
     } on TimeoutException {
       throw const ApiException(

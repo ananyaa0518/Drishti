@@ -5,7 +5,6 @@ import 'package:just_audio/just_audio.dart' as ja;
 
 import '../data/repositories/api_repositories.dart';
 
-/// Result returned after requesting backend TTS and attempting playback.
 class AudioPlaybackResult {
   const AudioPlaybackResult({
     required this.audioAvailable,
@@ -22,8 +21,6 @@ class AudioPlaybackResult {
   final String? errorMessage;
 }
 
-/// Thin abstraction over the underlying audio player so tests can verify
-/// base64 WAV decoding, play, pause, stop, replay, and error handling cleanly.
 abstract class AudioBytePlayer {
   Future<void> playWavBytes(Uint8List bytes, {double speed = 1.0});
   Future<void> pause();
@@ -31,16 +28,18 @@ abstract class AudioBytePlayer {
   Future<void> dispose();
 }
 
-/// Production player backed by `just_audio` playing decoded WAV bytes via a
-/// data URI (works without writing temporary audio files to disk).
 class JustAudioBytePlayer implements AudioBytePlayer {
   JustAudioBytePlayer() : _player = ja.AudioPlayer();
 
   final ja.AudioPlayer _player;
 
   @override
-  Future<void> playWavBytes(Uint8List bytes, {double speed = 1.0}) async {
+  Future<void> playWavBytes(
+    Uint8List bytes, {
+    double speed = 1.0,
+  }) async {
     final encoded = base64Encode(bytes);
+
     await _player.setUrl('data:audio/wav;base64,$encoded');
     await _player.setSpeed(speed.clamp(0.5, 2.0));
     await _player.play();
@@ -56,12 +55,11 @@ class JustAudioBytePlayer implements AudioBytePlayer {
   Future<void> dispose() => _player.dispose();
 }
 
-/// Coordinates backend Sarvam TTS (`/api/voice/synthesize`), base64 decoding,
-/// and real audio playback via [AudioBytePlayer].
-/// Never reports playback as started unless the player succeeds.
 class AudioService {
-  AudioService(this._voiceRepo, {AudioBytePlayer? player})
-      : _player = player ?? JustAudioBytePlayer();
+  AudioService(
+    this._voiceRepo, {
+    AudioBytePlayer? player,
+  }) : _player = player ?? JustAudioBytePlayer();
 
   final ApiVoiceRepository _voiceRepo;
   final AudioBytePlayer _player;
@@ -71,19 +69,23 @@ class AudioService {
   double _lastSpeed = 1.0;
 
   bool get isPlaying => _isPlaying;
+
   bool get hasReplayableAudio => _lastAudioBytes != null;
 
+  /// Requests TTS from the backend and plays the returned audio.
   Future<AudioPlaybackResult> playSpokenText(
     String spokenText, {
     String language = 'en-IN',
     double speechSpeed = 1.0,
   }) async {
     _isPlaying = false;
+
     final result = await _voiceRepo.synthesize(
       spokenText: spokenText,
       language: language,
       speechSpeed: speechSpeed,
     );
+
     final provider = result['provider'] as String? ?? 'unknown';
     final available = result['audio_available'] as bool? ?? false;
     final b64 = result['audio_base64'] as String?;
@@ -99,6 +101,7 @@ class AudioService {
     }
 
     Uint8List bytes;
+
     try {
       bytes = base64Decode(b64);
     } catch (_) {
@@ -113,8 +116,14 @@ class AudioService {
     try {
       _lastAudioBytes = bytes;
       _lastSpeed = speechSpeed;
-      await _player.playWavBytes(bytes, speed: speechSpeed);
+
+      await _player.playWavBytes(
+        bytes,
+        speed: speechSpeed,
+      );
+
       _isPlaying = true;
+
       return AudioPlaybackResult(
         audioAvailable: true,
         playbackStarted: true,
@@ -122,6 +131,7 @@ class AudioService {
       );
     } catch (_) {
       _isPlaying = false;
+
       return AudioPlaybackResult(
         audioAvailable: true,
         playbackStarted: false,
@@ -131,15 +141,72 @@ class AudioService {
     }
   }
 
+  /// Plays Base64 audio received directly from the combined voice endpoint.
+  ///
+  /// This avoids making another TTS request when /api/voice/ask
+  /// has already generated the tutor's audio.
+  Future<AudioPlaybackResult> playAudioBytes({
+    required String audioBase64,
+    String provider = 'unknown',
+    double speechSpeed = 1.0,
+  }) async {
+    _isPlaying = false;
+
+    try {
+      final bytes = base64Decode(audioBase64);
+
+      if (bytes.isEmpty) {
+        return AudioPlaybackResult(
+          audioAvailable: false,
+          playbackStarted: false,
+          provider: provider,
+          note: 'The returned audio is empty.',
+        );
+      }
+
+      _lastAudioBytes = bytes;
+      _lastSpeed = speechSpeed;
+
+      await _player.playWavBytes(
+        bytes,
+        speed: speechSpeed,
+      );
+
+      _isPlaying = true;
+
+      return AudioPlaybackResult(
+        audioAvailable: true,
+        playbackStarted: true,
+        provider: provider,
+      );
+    } catch (_) {
+      _isPlaying = false;
+
+      return AudioPlaybackResult(
+        audioAvailable: false,
+        playbackStarted: false,
+        provider: provider,
+        errorMessage: 'Unable to decode or play the generated audio.',
+      );
+    }
+  }
+
   Future<void> pause() async {
     await _player.pause();
     _isPlaying = false;
   }
 
+  /// Replays the most recently generated or received audio.
   Future<void> replay() async {
     final bytes = _lastAudioBytes;
+
     if (bytes == null) return;
-    await _player.playWavBytes(bytes, speed: _lastSpeed);
+
+    await _player.playWavBytes(
+      bytes,
+      speed: _lastSpeed,
+    );
+
     _isPlaying = true;
   }
 

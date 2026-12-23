@@ -262,6 +262,7 @@ class ApiTutorRepository {
 
 /// API-backed voice repository mapped to `/api/voice/transcribe` and
 /// `/api/voice/synthesize`.
+
 class ApiVoiceRepository {
   ApiVoiceRepository(this._client);
 
@@ -297,6 +298,27 @@ class ApiVoiceRepository {
       },
     );
     return (json['result'] as Map<String, dynamic>?) ?? const {};
+  }
+
+  /// Sends recorded audio through the complete STT → Tutor → TTS pipeline.
+  Future<Map<String, dynamic>> askWithVoice({
+    required String sessionId,
+    required String audioBase64,
+    String? filename,
+    String language = AppConstants.languageEnglish,
+  }) async {
+    final json = await _client.postJson(
+      '/api/voice/ask',
+      body: {
+        'session_id': sessionId,
+        'audio_base64': audioBase64,
+        'filename': ?filename,
+        'language': language,
+      },
+      requestTimeout: const Duration(seconds: 120),
+    );
+
+    return json;
   }
 }
 
