@@ -120,8 +120,6 @@ flutter pub get
 flutter run -d chrome
 ```
 
-**API Docs:** http://127.0.0.1:8000/docs
-
 **Tests**
 ```bash
 cd backend && pytest
