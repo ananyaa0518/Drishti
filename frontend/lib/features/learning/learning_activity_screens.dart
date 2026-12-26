@@ -205,29 +205,6 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
             },
           ),
           const SizedBox(height: AppConstants.spaceMd),
-          Semantics(
-            header: true,
-            child: Text('Playback Speed', style: textTheme.titleMedium),
-          ),
-          const SizedBox(height: AppConstants.spaceXs),
-          Wrap(
-            spacing: AppConstants.spaceSm,
-            children: [0.75, 1.0, 1.25].map((speed) {
-              final isSelected = (_playbackSpeed - speed).abs() < 0.01;
-              return Semantics(
-                button: true,
-                selected: isSelected,
-                label: 'Playback speed ${speed}x',
-                excludeSemantics: true,
-                child: ChoiceChip(
-                  label: Text('${speed}x'),
-                  selected: isSelected,
-                  onSelected: (_) => setState(() => _playbackSpeed = speed),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: AppConstants.spaceLg),
           Row(
             children: [
               Expanded(
@@ -251,6 +228,27 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: AppConstants.spaceMd),
+          Semantics(
+            label: 'Playback speed ${_playbackSpeed}x',
+            child: DropdownButtonFormField<double>(
+              initialValue: [0.75, 1.0, 1.25].contains(_playbackSpeed)
+                  ? _playbackSpeed
+                  : 1.0,
+              decoration: const InputDecoration(
+                labelText: 'Playback Speed',
+              ),
+              items: const [
+                DropdownMenuItem(value: 0.75, child: Text('0.75x (Slower)')),
+                DropdownMenuItem(value: 1.0, child: Text('1.0x (Normal)')),
+                DropdownMenuItem(value: 1.25, child: Text('1.25x (Faster)')),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => _playbackSpeed = value);
+              },
+            ),
           ),
           const SizedBox(height: AppConstants.spaceMd),
           AccessibleButton(

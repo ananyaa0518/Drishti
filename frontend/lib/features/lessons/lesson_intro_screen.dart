@@ -53,19 +53,21 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
                 child: Text(lesson.title, style: textTheme.headlineMedium),
               ),
               const SizedBox(height: AppConstants.spaceXs),
-              Wrap(
-                spacing: AppConstants.spaceSm,
-                runSpacing: AppConstants.spaceXs,
-                children: [
-                  Chip(
-                    avatar: const Icon(Icons.schedule, size: 16),
-                    label: Text('${lesson.estimatedMinutes} minutes'),
-                  ),
-                  Chip(
-                    avatar: const Icon(Icons.school, size: 16),
-                    label: Text(lesson.classLevel),
-                  ),
-                ],
+              MergeSemantics(
+                child: Wrap(
+                  spacing: AppConstants.spaceSm,
+                  runSpacing: AppConstants.spaceXs,
+                  children: [
+                    Chip(
+                      avatar: const Icon(Icons.schedule, size: 16),
+                      label: Text('${lesson.estimatedMinutes} minutes'),
+                    ),
+                    Chip(
+                      avatar: const Icon(Icons.school, size: 16),
+                      label: Text(lesson.classLevel),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: AppConstants.spaceMd),
               Text(lesson.description, style: textTheme.bodyLarge),

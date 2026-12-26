@@ -675,21 +675,6 @@ class _TutorScreenState extends State<TutorScreen> {
                 ? null
                 : () => _submitQuestion(_questionController.text),
           ),
-
-          const SizedBox(height: AppConstants.spaceLg),
-
-          AccessibleButton(
-            label: 'Close Tutor',
-            icon: Icons.close,
-            outlined: true,
-            onPressed: () {
-              if (context.canPop()) {
-                context.pop();
-              } else {
-                context.goNamed('home');
-              }
-            },
-          ),
         ],
       ),
     );
