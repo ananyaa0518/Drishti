@@ -89,7 +89,21 @@ All third-party API keys are securely stored on the backend.
               and guidance                   Hindi & English
 
 --- 
+## Tech Stack
 
+- **Frontend:** Flutter, Dart
+- **Backend:** Python, FastAPI, Pydantic
+- **AI Tutor:** Mistral AI API
+- **Speech-to-Text (STT):** Gnani AI Prisma
+- **Text-to-Speech (TTS):** Gnani AI Timbre
+- **Accessibility:** Flutter Semantics, Android TalkBack, Braille-display compatibility
+- **Audio:** `just_audio`, audio recording
+- **Database:** Mock data with in-memory repositories (Supabase integration planned for later)
+- **API Communication:** REST APIs, JSON
+- **Testing:** pytest, Flutter Test, Flutter Analyze
+- **Tools:** Git, GitHub, Android Studio, VS Code
+
+---
 ## Run Locally
 
 **Backend**
