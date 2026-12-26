@@ -1,118 +1,172 @@
 # Drishti
 
-An AI-powered, voice-first, accessible learning platform designed for blind children aged 6–10.
+> A voice-first, accessible learning app built for blind children aged **6–10**.
 
-## Overview
+Drishti makes learning accessible for blind children through voice-led lessons, interactive activities, an AI tutor, screen readers, and Braille-friendly content.
 
-**Drishti** helps young blind learners build foundational knowledge independently through audio guidance, tactile-friendly interactions, and structured bilingual lessons (English and Hindi). The repository is organized as a clean monorepo separating the Flutter mobile frontend, the FastAPI backend, and project documentation.
+---
 
-## Problem Being Addressed
+## The Problem
 
-Most digital learning apps for children rely heavily on visual layouts, dense text, and image-based interactions, leaving blind and severely visually impaired children excluded from independent self-paced learning. Drishti addresses this gap by putting voice guidance, screen-reader friendliness, audio cues, and accessible navigation at the core of the learning experience.
+Most digital learning apps for children are designed around visual content:
 
-## Target Users
+- Topics like the **water cycle** and **fractions** are often taught using diagrams and drag-and-drop activities that are difficult to use with screen readers.
+- Blind children aged 6–10 may need an adult's help just to navigate menus, read questions, or understand activities.
+- Children who learn in **Hindi** or **Indian English** have fewer interactive and age-appropriate learning tools designed around their needs.
 
-- **Primary users:** Blind children aged **6–10 years** (primary school learners)
-- **Secondary stakeholders:** Parents, special educators, and caregivers supporting early learning
+As a result, children may depend on others for tasks that should be possible to do independently.
 
-## Core Learning Modes
+---
 
-1. **Listen** — Guided audio storytelling and spoken explanations with clear pacing and earcons.
-2. **Explore** — Interactive, voice-assisted discovery of concepts and topics through structured prompts.
-3. **Read & Touch** — Braille-focused and tactile-friendly learning exercises paired with audio feedback.
+## Our Solution
 
-## Technology Stack
+Drishti gives blind children a friendly and welcoming space to learn school topics more independently. They can listen to lessons, explore concepts through simple activities, ask questions, and practise what they have learned—all at their own pace.
 
-| Layer | Technologies |
-| --- | --- |
-| **Frontend** | Flutter, Dart, `go_router`, `just_audio`, `flutter_tts`, `speech_to_text`, `supabase_flutter`, `google_fonts` |
-| **Backend** | Python, FastAPI, Uvicorn, Pydantic / `pydantic-settings`, `python-dotenv` |
-| **Database & Platform** | Supabase (PostgreSQL, REST API) |
+The app is built with **Flutter** and designed to work with TalkBack, larger touch targets, adjustable text sizes, and screen-reader-friendly content that can also be used with compatible Braille displays.
 
-## Repository Structure
+Its backend supports:
 
-```text
-drishti/
-├── frontend/                  # Flutter application
-│   ├── android/
-│   ├── ios/
-│   ├── linux/
-│   ├── macos/
-│   ├── web/
-│   ├── windows/
-│   ├── assets/
-│   ├── lib/
-│   ├── test/
-│   ├── pubspec.yaml
-│   └── analysis_options.yaml
-├── backend/                   # FastAPI backend & Supabase integration
-│   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py
-│   │   ├── core/              # Settings and configuration
-│   │   ├── api/               # API routes (health, subjects, lessons)
-│   │   ├── models/            # Data models (planned)
-│   │   ├── schemas/           # Pydantic schemas (planned)
-│   │   ├── services/          # Business logic services (planned)
-│   │   └── db/                # Supabase client setup
-│   ├── tests/                 # Backend tests (planned)
-│   ├── requirements.txt
-│   └── .env.example
-├── docs/                      # Project documentation (workflow, architecture, ER diagram, API, accessibility)
-├── README.md
-├── .gitignore
-└── .env.example
-```
+- Lessons in **English and Hindi**.
+- Simple, step-by-step activities that help children understand concepts by exploring them.
+- An **AI Tutor powered by Mistral** that answers questions about lessons.
+- **Speech recognition and voice responses powered by Sarvam AI**, allowing children to interact using their voices.
+- Friendly quizzes where children can try again, skip questions, and track their learning progress.
 
-## Frontend Setup (Flutter)
+All third-party API keys are securely stored on the backend.
 
-Prerequisites: Flutter SDK installed and configured (Dart SDK `^3.14.0`).
+**Our goal:** Make learning more accessible and help blind children explore, understand, and learn with greater confidence and independence.
 
-```bash
-cd frontend
-flutter pub get
-flutter analyze
-flutter run
-```
+---
 
-## Backend Setup (FastAPI)
+## Features
 
-Prerequisites: Python 3.9+ (virtual environment recommended).
+### Three Learning Modes
+- **Listen:** Short audio lessons with playback and speed controls.
+- **Explore:** Interactive simulations where children predict, experiment, and learn (e.g. all five stages of the Water Cycle).
+- **Read & Touch:** Accessible text, clear headings, and optional hands-on activities.
 
+### Demo Lessons
+- **Science:** Water Cycle
+- **Math:** Understanding Fractions
+- **Hindi:** Story Comprehension
+- **English:** Vocabulary & Sentences
+
+### More Features
+- **Child Profile:** Local onboarding with language and accessibility preferences. No login needed.
+- **AI Tutor:** Ask questions by voice or text, with lesson-based, child-friendly answers.
+- **Voice Support:** Speech input and audio responses.
+- **Quizzes:** Gentle hints, unlimited retries, and backend-calculated scores.
+- **Progress:** Track lesson, activity, and quiz completion.
+- **Accessibility:** Flutter Semantics, TalkBack support, large touch targets, high-contrast themes, and separate spoken and accessible text.
+
+---
+# Architecture
+                         DRISHTI FLUTTER APP
+                                  |
+                 +----------------+----------------+
+                 |                |                |
+              LISTEN           EXPLORE        READ & TOUCH
+                 |                |                |
+                 +----------------+----------------+
+                                  |
+                           FASTAPI BACKEND
+                                  |
+          +-----------------------+-----------------------+
+          |                       |                       |
+      CURRICULUM              SIMULATIONS                QUIZZES
+      (Lessons & Content)     (Interactive Learning)    (Assessment)
+          |                       |                       |
+          +-----------------------+-----------------------+
+                                  |
+                         AI & VOICE SERVICES
+                                  |
+                   +--------------+--------------+
+                   |                             |
+              MISTRAL AI                     Gnani AI
+              AI TUTOR                       SPEECH SERVICES
+              Lesson-aware                   STT (Speech-to-Text)
+              explanations                   TTS (Text-to-Speech)
+              and guidance                   Hindi & English
+
+--- 
+
+## Run Locally
+
+**Backend**
 ```bash
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate      # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env           # Fill in your real Supabase credentials
 uvicorn app.main:app --reload
 ```
 
-Once running, the API is available at `http://127.0.0.1:8000` and interactive docs at `http://127.0.0.1:8000/docs`.
+**Frontend**
+```bash
+cd frontend
+flutter pub get
+flutter run -d chrome
+```
 
-### Existing API Endpoints
+**API Docs:** http://127.0.0.1:8000/docs
 
-- `GET /` — API welcome message
-- `GET /api/health` — Backend health check
-- `GET /api/subjects` — List published subjects ordered by `display_order`
-- `GET /api/lessons/{subject_id}?language=en-IN` — List published lessons and translations (`en-IN` or `hi-IN`)
+**Tests**
+```bash
+cd backend && pytest
+cd frontend && flutter test
+```
 
-## Environment Variable Configuration
+Add Mistral and Gnani keys to `backend/.env` for live AI and voice features.
 
-Copy `backend/.env.example` to `backend/.env` and replace placeholder values with your own Supabase project credentials:
+## Folder Structure
 
-| Variable | Description |
-| --- | --- |
-| `SUPABASE_URL` | Your Supabase project URL (e.g., `https://your-project-ref.supabase.co`) |
-| `SUPABASE_SECRET_KEY` | Your Supabase server-side secret/service key (keep private) |
+```text
+drishti/
+├── backend/                     # FastAPI backend (single source of truth for learning)
+│   ├── app/
+│   │   ├── main.py              # App entry point & /api/ router wiring
+│   │   ├── api/routes/          # health, subjects, lessons, sessions, simulations,
+│   │   │                        # tutor, voice, quizzes, progress, auth (deferred)
+│   │   ├── core/                # config (.env) and JWT security helper
+│   │   ├── db/                  # Optional lazy Supabase client
+│   │   ├── repositories/        # Interfaces + in-memory demo data (en-IN & hi-IN)
+│   │   ├── schemas/             # Pydantic request/response models
+│   │   └── services/            # Deterministic sim/quiz/progress + Mistral & Sarvam
+│   ├── tests/                   # pytest API & provider tests
+│   ├── requirements.txt
+│   └── .env.example
+│
+├── frontend/                    # Flutter app (Android-first, web-ready)
+│   ├── lib/
+│   │   ├── main.dart
+│   │   ├── app/                 # DrishtiApp & GoRouter routes
+│   │   ├── core/                # theme, constants, API client, localization, storage
+│   │   ├── data/                # models + API repositories + local profile repo
+│   │   ├── features/            # onboarding, profile, home, subjects, lessons,
+│   │   │                        # learning modes, tutor, quiz, progress, settings
+│   │   ├── services/            # audio playback (just_audio) & recorder abstraction
+│   │   └── shared/              # reusable accessible buttons, cards, dialogs, states
+│   ├── test/                    # API, integration & accessibility semantics tests
+│   └── pubspec.yaml
+│
+├── docs/
+│   └── architecture/            # user flow, backend architecture, ERD & API contracts
+│
+├── .env.example
+├── .gitignore
+└── README.md
+```
 
-> **Security note:** `.env` files are excluded from Git via `.gitignore`. Never commit real secrets, API keys, or service credentials to version control.
+---
 
-## Development Status
+## Future Roadmap 
 
-**Early setup / Monorepo restructuring complete.**
+1. **Personalized AI Learning:** Adaptive learning paths based on each child's pace, progress, and learning needs.
 
-- Monorepo layout (`frontend/`, `backend/`, `docs/`) is established.
-- Initial Flutter project scaffold with accessibility-oriented dependencies and screen structure is in place.
-- Initial FastAPI backend with Supabase integration and health, subjects, and lessons endpoints is implemented.
-- Documentation, tests, and full product feature implementation are planned next.
+2. **Multilingual Expansion:** Support more Indian languages to make accessible education available across diverse communities.
+
+3. **Advanced Tactile Learning:** Introduce interactive tactile diagrams and hands-on learning activities for experiential education.
+
+4. **Educator Dashboard:** Enable teachers and special educators to monitor progress, identify learning gaps, and personalize support.
+
+---
+
+*Built with care for accessibility—no child should need sight to feel curious and capable.*
