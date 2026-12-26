@@ -13,6 +13,7 @@ class AccessibleButton extends StatelessWidget {
     this.semanticHint,
     this.icon,
     this.outlined = false,
+    this.selected,
   });
 
   final String label;
@@ -21,6 +22,7 @@ class AccessibleButton extends StatelessWidget {
   final String? semanticHint;
   final IconData? icon;
   final bool outlined;
+  final bool? selected;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +32,7 @@ class AccessibleButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 22),
+              ExcludeSemantics(child: Icon(icon, size: 22)),
               const SizedBox(width: AppConstants.spaceSm),
               Flexible(child: Text(label, textAlign: TextAlign.center)),
             ],
@@ -39,6 +41,7 @@ class AccessibleButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: onPressed != null,
+      selected: selected,
       label: semanticLabel ?? label,
       hint: semanticHint,
       excludeSemantics: true,

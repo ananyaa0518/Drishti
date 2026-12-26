@@ -243,6 +243,8 @@ class _QuizScreenState extends State<QuizScreen> {
           for (final option in question.options) ...[
             AccessibleButton(
               label: _selectedOption == option ? '$option (Selected)' : option,
+              selected: _selectedOption == option,
+              semanticHint: 'Double tap to select this answer',
               icon: _selectedOption == option
                   ? Icons.radio_button_checked
                   : Icons.radio_button_off,

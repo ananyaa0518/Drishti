@@ -188,20 +188,42 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
           AccessibleButton(
             label: _isPlaying ? 'Stop Audio' : 'Request Spoken Audio',
             icon: _isPlaying ? Icons.stop : Icons.volume_up,
-            onPressed: () => _isPlaying
-                ? setState(() => _isPlaying = false)
-                : _playSection(section),
+            semanticHint: _isPlaying
+                ? 'Stops lesson narration so TalkBack speech is clear'
+                : 'Requests spoken lesson audio from the backend',
+            onPressed: () async {
+              if (_isPlaying) {
+                await DrishtiScope.of(context).audioService.stop();
+                if (!mounted) return;
+                setState(() {
+                  _isPlaying = false;
+                  _audioNote = 'Audio stopped.';
+                });
+              } else {
+                await _playSection(section);
+              }
+            },
           ),
           const SizedBox(height: AppConstants.spaceMd),
-          Text('Playback Speed', style: textTheme.titleMedium),
+          Semantics(
+            header: true,
+            child: Text('Playback Speed', style: textTheme.titleMedium),
+          ),
           const SizedBox(height: AppConstants.spaceXs),
           Wrap(
             spacing: AppConstants.spaceSm,
             children: [0.75, 1.0, 1.25].map((speed) {
-              return ChoiceChip(
-                label: Text('${speed}x'),
-                selected: (_playbackSpeed - speed).abs() < 0.01,
-                onSelected: (_) => setState(() => _playbackSpeed = speed),
+              final isSelected = (_playbackSpeed - speed).abs() < 0.01;
+              return Semantics(
+                button: true,
+                selected: isSelected,
+                label: 'Playback speed ${speed}x',
+                excludeSemantics: true,
+                child: ChoiceChip(
+                  label: Text('${speed}x'),
+                  selected: isSelected,
+                  onSelected: (_) => setState(() => _playbackSpeed = speed),
+                ),
               );
             }).toList(),
           ),
@@ -471,6 +493,8 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
               label: selectedPred == pred['id']
                   ? '${pred['label']} (Selected)'
                   : (pred['label'] as String? ?? ''),
+              selected: selectedPred == pred['id'],
+              semanticHint: 'Double tap to choose this prediction',
               icon: selectedPred == pred['id']
                   ? Icons.radio_button_checked
                   : Icons.radio_button_off,
@@ -506,17 +530,27 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
           if (actionExecuted) ...[
             if (_outcomeTitle != null || _outcomeExplanation != null) ...[
               const SizedBox(height: AppConstants.spaceMd),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppConstants.spaceMd),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (_outcomeTitle != null)
-                        Text(_outcomeTitle!, style: textTheme.titleLarge),
-                      if (_outcomeExplanation != null)
-                        Text(_outcomeExplanation!, style: textTheme.bodyLarge),
-                    ],
+              Semantics(
+                liveRegion: true,
+                container: true,
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppConstants.spaceMd),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_outcomeTitle != null)
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              _outcomeTitle!,
+                              style: textTheme.titleLarge,
+                            ),
+                          ),
+                        if (_outcomeExplanation != null)
+                          Text(_outcomeExplanation!, style: textTheme.bodyLarge),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -681,7 +715,13 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Braille-Compatible Text', style: textTheme.titleMedium),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Braille-Compatible Text',
+                      style: textTheme.titleMedium,
+                    ),
+                  ),
                   const SizedBox(height: AppConstants.spaceXs),
                   Text(section.brailleText, style: textTheme.bodyLarge),
                 ],
@@ -696,7 +736,13 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Optional Tactile Activity', style: textTheme.titleMedium),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Optional Tactile Activity',
+                        style: textTheme.titleMedium,
+                      ),
+                    ),
                     const SizedBox(height: AppConstants.spaceXs),
                     Text(section.tactileActivity!, style: textTheme.bodyLarge),
                   ],

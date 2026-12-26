@@ -1,14 +1,42 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:drishti/app/app.dart';
 import 'package:drishti/core/network/drishti_api_client.dart';
 import 'package:drishti/core/storage/local_storage_service.dart';
 import 'package:drishti/data/models/child_profile.dart';
 import 'package:drishti/data/repositories/drishti_scope.dart';
+import 'package:drishti/services/audio_recorder_service.dart';
+import 'package:drishti/services/audio_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+
+class _NoopPlayer implements AudioBytePlayer {
+  @override
+  Future<void> playWavBytes(Uint8List bytes, {double speed = 1.0}) async {}
+  @override
+  Future<void> pause() async {}
+  @override
+  Future<void> stop() async {}
+  @override
+  Future<void> dispose() async {}
+}
+
+class _NoopRecorder implements AudioRecorderService {
+  @override
+  bool get isRecording => false;
+  @override
+  Future<bool> requestPermission() async => false;
+  @override
+  Future<void> startRecording() async {}
+  @override
+  Future<RecordedAudio> stopRecording() async =>
+      RecordedAudio(bytes: Uint8List(0));
+  @override
+  Future<void> cancel() async {}
+}
 
 http.Response _json(Map<String, dynamic> body, [int status = 200]) {
   return http.Response(
@@ -293,6 +321,8 @@ void main() {
         storage: storage,
         baseUrl: 'http://127.0.0.1:8000',
         httpClient: MockClient((_) async => throw Exception('No HTTP expected')),
+        audioPlayer: _NoopPlayer(),
+        recorderService: _NoopRecorder(),
       );
 
       await controller.updateProfile(
