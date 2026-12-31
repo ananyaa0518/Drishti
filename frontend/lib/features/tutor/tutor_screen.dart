@@ -7,6 +7,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/network/drishti_api_client.dart';
 import '../../data/repositories/drishti_scope.dart';
 import '../../services/audio_recorder_service.dart';
+import '../../services/audio_service.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
 import 'tutor_models.dart';
@@ -41,15 +42,37 @@ class _TutorScreenState extends State<TutorScreen> {
   bool _audioPlaying = false;
   bool _isRecording = false;
   bool _initialized = false;
+  AudioService? _audioService;
 
   String? _errorMessage;
 
   String get _lessonId =>
       widget.tutorContext?.lessonId ?? 'les-water-cycle';
 
+  bool get _isAccessibleNavActive =>
+      MediaQuery.maybeOf(context)?.accessibleNavigation ?? false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+
+    final service = DrishtiScope.of(context).audioService;
+    if (_audioService != service) {
+      _audioService?.onPlaybackStateChanged = null;
+      _audioService = service;
+      _audioService!.onPlaybackStateChanged = (playing) {
+        if (!mounted) return;
+        if (_audioPlaying != playing) {
+          setState(() {
+            _audioPlaying = playing;
+            if (!playing && _audioStatus != null &&
+                _audioStatus!.startsWith('Playing')) {
+              _audioStatus = 'Audio finished.';
+            }
+          });
+        }
+      };
+    }
 
     if (!_initialized) {
       _initialized = true;
@@ -59,6 +82,8 @@ class _TutorScreenState extends State<TutorScreen> {
 
   @override
   void dispose() {
+    _audioService?.onPlaybackStateChanged = null;
+    _audioService?.stop();
     _questionController.dispose();
     super.dispose();
   }
@@ -271,8 +296,19 @@ class _TutorScreenState extends State<TutorScreen> {
         _state = TutorInteractionState.responding;
       });
 
-      // Play the audio directly instead of calling TTS again.
-      if (audioAvailable &&
+      // Avoid dual-speech collision when TalkBack / accessible navigation is active:
+      // announce reply once via liveRegion and keep explicit Play/Replay controls.
+      final accessibleNavActive = _isAccessibleNavActive;
+      if (accessibleNavActive) {
+        setState(() {
+          _audioPlaying = false;
+          _audioStatus = audioAvailable &&
+                  audioBase64 != null &&
+                  audioBase64.isNotEmpty
+              ? 'Audio ready ($audioProvider). Tap Play Audio to listen.'
+              : (audioNote ?? 'Audio unavailable ($audioProvider).');
+        });
+      } else if (audioAvailable &&
           audioBase64 != null &&
           audioBase64.isNotEmpty) {
         final playback = await controller.audioService.playAudioBytes(
@@ -375,7 +411,14 @@ class _TutorScreenState extends State<TutorScreen> {
         _state = TutorInteractionState.responding;
       });
 
-      await _speakReply(reply);
+      if (!_isAccessibleNavActive) {
+        await _speakReply(reply);
+      } else {
+        setState(() {
+          _audioPlaying = false;
+          _audioStatus = 'Tap Play Audio to hear this reply.';
+        });
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
 
@@ -448,8 +491,9 @@ class _TutorScreenState extends State<TutorScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Single intentional status liveRegion (suppressed while Drishti TTS plays).
           Semantics(
-            liveRegion: true,
+            liveRegion: !_audioPlaying,
             label: 'Tutor status: ${_state.statusLabel}',
             child: Card(
               child: Padding(
@@ -478,15 +522,12 @@ class _TutorScreenState extends State<TutorScreen> {
 
           if (_transcript != null) ...[
             const SizedBox(height: AppConstants.spaceSm),
-            Semantics(
-              liveRegion: true,
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppConstants.spaceSm),
-                  child: Text(
-                    'Transcript (${_sttProvider ?? 'stt'}): $_transcript',
-                    style: textTheme.bodyMedium,
-                  ),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppConstants.spaceSm),
+                child: Text(
+                  'Transcript (${_sttProvider ?? 'stt'}): $_transcript',
+                  style: textTheme.bodyMedium,
                 ),
               ),
             ),
@@ -518,8 +559,10 @@ class _TutorScreenState extends State<TutorScreen> {
 
                     const SizedBox(height: AppConstants.spaceXs),
 
+                    // Intentional single reply liveRegion: active when TalkBack is
+                    // reading the reply (and paused while Drishti TTS is playing).
                     Semantics(
-                      liveRegion: true,
+                      liveRegion: !_audioPlaying,
                       child: Text(
                         _lastReply!.accessibleText,
                         style: textTheme.bodyLarge,
@@ -536,12 +579,9 @@ class _TutorScreenState extends State<TutorScreen> {
 
                     if (_audioStatus != null) ...[
                       const SizedBox(height: AppConstants.spaceXs),
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          _audioStatus!,
-                          style: textTheme.bodyMedium,
-                        ),
+                      Text(
+                        _audioStatus!,
+                        style: textTheme.bodyMedium,
                       ),
                     ],
 
@@ -674,6 +714,21 @@ class _TutorScreenState extends State<TutorScreen> {
             onPressed: _state == TutorInteractionState.processing
                 ? null
                 : () => _submitQuestion(_questionController.text),
+          ),
+
+          const SizedBox(height: AppConstants.spaceLg),
+
+          AccessibleButton(
+            label: 'Close Tutor',
+            icon: Icons.close,
+            outlined: true,
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.goNamed('home');
+              }
+            },
           ),
         ],
       ),

@@ -15,6 +15,8 @@ import 'package:material_ui/material_ui.dart';
 
 class _NoopPlayer implements AudioBytePlayer {
   @override
+  Stream<bool> get playingStream => const Stream.empty();
+  @override
   Future<void> playWavBytes(Uint8List bytes, {double speed = 1.0}) async {}
   @override
   Future<void> pause() async {}

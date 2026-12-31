@@ -26,7 +26,6 @@ class VoiceButton extends StatelessWidget {
       button: true,
       label: displayLabel,
       hint: semanticHint ?? 'Double tap to speak',
-      liveRegion: isListening,
       excludeSemantics: true,
       child: ConstrainedBox(
         constraints: const BoxConstraints(

@@ -360,18 +360,16 @@ class QuizResultScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppConstants.spaceSm),
-          MergeSemantics(
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppConstants.spaceMd),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Total Questions: $total', style: textTheme.bodyLarge),
-                    Text('Correct Answers: $score', style: textTheme.bodyLarge),
-                    Text('Skipped Questions: $skipped', style: textTheme.bodyLarge),
-                  ],
-                ),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppConstants.spaceMd),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Total Questions: $total', style: textTheme.bodyLarge),
+                  Text('Correct Answers: $score', style: textTheme.bodyLarge),
+                  Text('Skipped Questions: $skipped', style: textTheme.bodyLarge),
+                ],
               ),
             ),
           ),
