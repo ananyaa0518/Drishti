@@ -40,8 +40,11 @@ class _TutorScreenState extends State<TutorScreen> {
   String? _audioStatus;
 
   bool _audioPlaying = false;
+  bool _audioLoading = false;
+  bool _audioError = false;
   bool _isRecording = false;
   bool _initialized = false;
+  String? _audioGeneratedForKey;
   LearningAudioController? _audioController;
 
   String? _errorMessage;
@@ -185,12 +188,16 @@ class _TutorScreenState extends State<TutorScreen> {
     }
 
     // Stop recording and send the audio to the combined voice endpoint.
+    await controller.audioController.stop(onlyIfMode: 'tutor');
+    if (!mounted) return;
     setState(() {
       _isRecording = false;
       _state = TutorInteractionState.processing;
       _errorMessage = null;
-      _audioStatus = null;
+      _audioStatus = 'Generating response and audio...';
       _audioPlaying = false;
+      _audioLoading = true;
+      _audioError = false;
     });
 
     try {
@@ -301,12 +308,14 @@ class _TutorScreenState extends State<TutorScreen> {
       // Play tutor audio through the centralized priority controller (preempts
       // any lesson narration automatically). Reply text remains fully readable
       // in the Semantics tree without liveRegion overlap.
+      final replyKey = 'tutor:${reply.spokenText.hashCode}';
       if (audioAvailable &&
           audioBase64 != null &&
           audioBase64.isNotEmpty) {
+        _audioGeneratedForKey = replyKey;
         final playback =
             await controller.audioController.playTutorAudioBytes(
-          sourceKey: 'tutor:${reply.spokenText.hashCode}',
+          sourceKey: replyKey,
           audioBase64: audioBase64,
           provider: audioProvider,
           speechSpeed: controller.accessibility.speechSpeed,
@@ -315,7 +324,9 @@ class _TutorScreenState extends State<TutorScreen> {
         if (!mounted) return;
 
         setState(() {
+          _audioLoading = false;
           _audioPlaying = playback.playbackStarted;
+          _audioError = !playback.playbackStarted;
           _audioStatus = playback.playbackStarted
               ? 'Playing generated audio ($audioProvider)'
               : playback.errorMessage ??
@@ -323,8 +334,11 @@ class _TutorScreenState extends State<TutorScreen> {
                   'Unable to play the generated audio.';
         });
       } else {
+        _audioGeneratedForKey = null;
         setState(() {
+          _audioLoading = false;
           _audioPlaying = false;
+          _audioError = true;
           _audioStatus =
               audioNote ?? 'Audio unavailable ($audioProvider).';
         });
@@ -333,6 +347,7 @@ class _TutorScreenState extends State<TutorScreen> {
       if (!mounted) return;
 
       setState(() {
+        _audioLoading = false;
         _state = TutorInteractionState.idle;
         _errorMessage = e.message;
       });
@@ -340,6 +355,7 @@ class _TutorScreenState extends State<TutorScreen> {
       if (!mounted) return;
 
       setState(() {
+        _audioLoading = false;
         _state = TutorInteractionState.idle;
         _errorMessage = e.message;
       });
@@ -347,6 +363,7 @@ class _TutorScreenState extends State<TutorScreen> {
       if (!mounted) return;
 
       setState(() {
+        _audioLoading = false;
         _state = TutorInteractionState.idle;
         _errorMessage =
             'Voice interaction failed. Please try again or type.';
@@ -354,19 +371,23 @@ class _TutorScreenState extends State<TutorScreen> {
     }
   }
 
-  /// Typed questions and suggested questions retain the existing flow.
+  /// Typed questions and suggested questions automatically generate and play TTS.
   Future<void> _submitQuestion(String rawQuestion) async {
     final question = rawQuestion.trim();
 
-    if (question.isEmpty) return;
+    if (question.isEmpty || _state == TutorInteractionState.processing) return;
 
     final controller = DrishtiScope.of(context);
+    await controller.audioController.stop(onlyIfMode: 'tutor');
+    if (!mounted) return;
 
     setState(() {
       _state = TutorInteractionState.processing;
       _errorMessage = null;
       _audioStatus = null;
       _audioPlaying = false;
+      _audioLoading = false;
+      _audioError = false;
       _lastQuestion = question;
     });
 
@@ -404,14 +425,17 @@ class _TutorScreenState extends State<TutorScreen> {
         _lastReply = reply;
         _tutorProvider = provider;
         _state = TutorInteractionState.responding;
+        _audioLoading = true;
+        _audioStatus = 'Generating audio...';
       });
 
-      // Always speak tutor response via centralized priority audio controller.
-      await _speakReply(reply);
+      // Always generate and play tutor response automatically.
+      await _speakReply(reply, force: true);
     } on ApiException catch (e) {
       if (!mounted) return;
 
       setState(() {
+        _audioLoading = false;
         _errorMessage = e.message;
         _state = TutorInteractionState.idle;
       });
@@ -419,6 +443,7 @@ class _TutorScreenState extends State<TutorScreen> {
       if (!mounted) return;
 
       setState(() {
+        _audioLoading = false;
         _errorMessage =
             'Unable to reach the tutor service. Please retry.';
         _state = TutorInteractionState.idle;
@@ -426,13 +451,34 @@ class _TutorScreenState extends State<TutorScreen> {
     }
   }
 
-  /// Standalone TTS remains available for typed questions.
-  Future<void> _speakReply(TutorReply reply) async {
+  /// Requests TTS for [reply] once per response key and starts playback.
+  Future<void> _speakReply(TutorReply reply, {bool force = false}) async {
     final controller = DrishtiScope.of(context);
+    final replyKey = 'tutor:${reply.spokenText.hashCode}';
+
+    if (!force &&
+        _audioGeneratedForKey == replyKey &&
+        controller.audioService.hasReplayableAudio) {
+      await controller.audioController.replay();
+      if (!mounted) return;
+      setState(() {
+        _audioLoading = false;
+        _audioPlaying = controller.audioController.isPlaying;
+        _audioError = false;
+        _audioStatus = 'Replaying generated audio.';
+      });
+      return;
+    }
+
+    setState(() {
+      _audioLoading = true;
+      _audioError = false;
+      _audioStatus = 'Generating audio...';
+    });
 
     try {
       final res = await controller.audioController.playTutorText(
-        sourceKey: 'tutor:${reply.spokenText.hashCode}',
+        sourceKey: replyKey,
         spokenText: reply.spokenText,
         language: reply.language,
         speechSpeed: controller.accessibility.speechSpeed,
@@ -440,8 +486,11 @@ class _TutorScreenState extends State<TutorScreen> {
 
       if (!mounted) return;
 
+      _audioGeneratedForKey = res.audioAvailable ? replyKey : null;
       setState(() {
+        _audioLoading = false;
         _audioPlaying = res.playbackStarted;
+        _audioError = !res.playbackStarted;
         _audioStatus = res.playbackStarted
             ? 'Playing generated audio (${res.provider})'
             : res.errorMessage ??
@@ -451,8 +500,11 @@ class _TutorScreenState extends State<TutorScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
 
+      _audioGeneratedForKey = null;
       setState(() {
+        _audioLoading = false;
         _audioPlaying = false;
+        _audioError = true;
         _audioStatus = e.message;
       });
     }
@@ -564,11 +616,19 @@ class _TutorScreenState extends State<TutorScreen> {
                       ),
                     ],
 
+                    if (_audioLoading) ...[
+                      const SizedBox(height: AppConstants.spaceXs),
+                      const LinearProgressIndicator(),
+                    ],
+
                     if (_audioStatus != null) ...[
                       const SizedBox(height: AppConstants.spaceXs),
-                      Text(
-                        _audioStatus!,
-                        style: textTheme.bodyMedium,
+                      Semantics(
+                        liveRegion: _audioError,
+                        child: Text(
+                          _audioStatus!,
+                          style: textTheme.bodyMedium,
+                        ),
                       ),
                     ],
 
@@ -578,51 +638,52 @@ class _TutorScreenState extends State<TutorScreen> {
                       spacing: AppConstants.spaceSm,
                       runSpacing: AppConstants.spaceXs,
                       children: [
-                        AccessibleButton(
-                          label: _audioPlaying
-                              ? 'Pause Audio'
-                              : 'Play Audio',
-                          icon: _audioPlaying
-                              ? Icons.pause
-                              : Icons.play_arrow,
-                          outlined: true,
-                          onPressed: () async {
-                            if (_audioPlaying) {
-                              await controller.audioService.pause();
+                        if (_audioPlaying)
+                          AccessibleButton(
+                            label: 'Pause Audio',
+                            icon: Icons.pause,
+                            outlined: true,
+                            onPressed: () async {
+                              await controller.audioController.pause();
 
                               if (!mounted) return;
 
                               setState(() {
                                 _audioPlaying = false;
+                                _audioError = false;
                                 _audioStatus = 'Audio paused.';
                               });
-                            } else {
-                              await _speakReply(_lastReply!);
-                            }
-                          },
-                        ),
+                            },
+                          ),
 
                         AccessibleButton(
                           label: 'Stop Audio',
                           icon: Icons.stop,
                           outlined: true,
-                          onPressed: () async {
-                            await controller.audioService.stop();
+                          onPressed: _audioPlaying || _audioLoading
+                              ? () async {
+                                  await controller.audioController
+                                      .stop(onlyIfMode: 'tutor');
 
-                            if (!mounted) return;
+                                  if (!mounted) return;
 
-                            setState(() {
-                              _audioPlaying = false;
-                              _audioStatus = 'Audio stopped.';
-                            });
-                          },
+                                  setState(() {
+                                    _audioLoading = false;
+                                    _audioPlaying = false;
+                                    _audioError = false;
+                                    _audioStatus = 'Audio stopped.';
+                                  });
+                                }
+                              : null,
                         ),
 
                         AccessibleButton(
                           label: 'Replay Response',
                           icon: Icons.replay,
                           outlined: true,
-                          onPressed: () => _speakReply(_lastReply!),
+                          onPressed: _audioLoading
+                              ? null
+                              : () => _speakReply(_lastReply!),
                         ),
                       ],
                     ),

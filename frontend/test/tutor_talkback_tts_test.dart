@@ -307,6 +307,8 @@ void main() {
 
         // Drishti TTS is primary: auto-plays even when TalkBack is active
         expect(player.playCalls, 1);
+        expect(find.text('Request Audio'), findsNothing);
+        expect(find.text('Play Audio'), findsNothing);
         expect(find.text('Heavy drops fall as rain.'), findsOneWidget);
         expect(find.text('Pause Audio'), findsOneWidget);
 
@@ -320,7 +322,8 @@ void main() {
         player.simulateComplete();
         await tester.pumpAndSettle();
         expect(find.text('Audio finished.'), findsOneWidget);
-        expect(find.text('Play Audio'), findsOneWidget);
+        expect(find.text('Replay Response'), findsOneWidget);
+        expect(find.text('Play Audio'), findsNothing);
 
         handle.dispose();
       },
@@ -350,6 +353,87 @@ void main() {
 
         expect(player.playCalls, 1);
         expect(find.text('Playing generated audio (sarvam)'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'replays cached audio without re-calling /api/voice/synthesize',
+      (tester) async {
+        final wavB64 = base64Encode(Uint8List.fromList([82, 73, 70, 70, 1, 2]));
+        var synthesizeCalls = 0;
+        final mock = MockClient((req) async {
+          final path = req.url.path;
+          if (path == '/api/tutor/suggestions/les-water-cycle') {
+            return _json({
+              'status': 'success',
+              'suggestions': ['Why does it rain?'],
+            });
+          }
+          if (path == '/api/sessions') {
+            return _json({
+              'status': 'success',
+              'session': {'id': 's1', 'lesson_id': 'les-water-cycle'},
+            }, 201);
+          }
+          if (path == '/api/sessions/s1/tutor/messages') {
+            return _json({
+              'status': 'success',
+              'reply': {
+                'id': 'm1',
+                'sender': 'tutor',
+                'spoken_text': 'Heavy drops fall as rain.',
+                'accessible_text': 'Heavy drops fall as rain.',
+                'language': 'en-IN',
+                'matched': true,
+                'provider': 'mistral',
+              },
+            }, 201);
+          }
+          if (path == '/api/voice/synthesize') {
+            synthesizeCalls++;
+            return _json({
+              'status': 'success',
+              'result': {
+                'audio_available': true,
+                'audio_base64': wavB64,
+                'provider': 'sarvam',
+              },
+            });
+          }
+          return _json({'detail': 'Not found'}, 404);
+        });
+
+        final player = _ControllablePlayer();
+        final controller = DrishtiController.createApi(
+          baseUrl: 'http://127.0.0.1:8000',
+          httpClient: mock,
+          audioPlayer: player,
+          recorderService: _NoopRecorder(),
+        );
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(accessibleNavigation: true),
+            child: DrishtiApp(controller: controller, initialLocation: '/tutor'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Why does it rain?'));
+        await tester.pumpAndSettle();
+
+        expect(synthesizeCalls, 1);
+        expect(player.playCalls, 1);
+
+        // Complete playback, then tap Replay Response -> uses cached audio
+        player.simulateComplete();
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Replay Response'));
+        await tester.tap(find.text('Replay Response'));
+        await tester.pumpAndSettle();
+
+        expect(synthesizeCalls, 1);
+        expect(player.playCalls, 2);
       },
     );
 
