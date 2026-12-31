@@ -5,6 +5,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/network/drishti_api_client.dart';
 import '../../data/models/lesson_content.dart';
 import '../../data/repositories/drishti_scope.dart';
+import '../../services/learning_audio_controller.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
 import '../tutor/tutor_models.dart';
@@ -27,11 +28,19 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
   bool _isPlaying = false;
   String? _audioNote;
   double _playbackSpeed = 1.0;
+  LearningAudioController? _audioController;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _audioController ??= DrishtiScope.of(context).audioController;
     if (_loading && _errorMessage == null) _load();
+  }
+
+  @override
+  void dispose() {
+    _audioController?.stop(onlyIfMode: 'listen');
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -54,6 +63,9 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
         _playbackSpeed = controller.accessibility.speechSpeed;
         _loading = false;
       });
+      if (content != null && content.sections.isNotEmpty) {
+        _playSection(content.sections.first, force: false);
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -84,20 +96,24 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
     }
   }
 
-  Future<void> _playSection(LessonSection section) async {
+  Future<void> _playSection(LessonSection section, {bool force = true}) async {
     final controller = DrishtiScope.of(context);
     try {
-      final res = await controller.audioService.playSpokenText(
-        section.spokenContent,
+      final res = await controller.audioController.playLessonNarration(
+        sourceKey: 'listen:${widget.lessonId}:${section.id}',
+        spokenText: section.spokenContent,
+        mode: 'listen',
         language: controller.preferredLanguage,
         speechSpeed: _playbackSpeed,
+        force: force,
       );
-      if (!mounted) return;
+      if (!mounted || res == null) return;
       setState(() {
-        _isPlaying = res.audioAvailable;
+        _isPlaying = res.playbackStarted;
         _audioNote = res.note ??
-            (res.audioAvailable
-                ? 'Audio ready from backend (${res.provider}).'
+            res.errorMessage ??
+            (res.playbackStarted
+                ? 'Playing narration (${res.provider}).'
                 : 'Audio unavailable from provider (${res.provider}).');
       });
     } on ApiException catch (e) {
@@ -110,14 +126,18 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
   }
 
   Future<void> _goToSection(int index) async {
-    await DrishtiScope.of(context).audioService.stop();
-    final total = _content?.sections.length ?? 0;
+    await DrishtiScope.of(context).audioController.stop(onlyIfMode: 'listen');
+    final sections = _content?.sections ?? const [];
+    final total = sections.length;
     setState(() {
       _sectionIndex = index;
       _isPlaying = false;
       _audioNote = null;
     });
     await _saveCheckpoint(completed: total > 0 && index + 1 >= total);
+    if (index >= 0 && index < sections.length) {
+      _playSection(sections[index], force: false);
+    }
   }
 
   @override
@@ -193,7 +213,9 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
                 : 'Requests spoken lesson audio from the backend',
             onPressed: () async {
               if (_isPlaying) {
-                await DrishtiScope.of(context).audioService.stop();
+                await DrishtiScope.of(context)
+                    .audioController
+                    .stop(onlyIfMode: 'listen');
                 if (!mounted) return;
                 setState(() {
                   _isPlaying = false;
@@ -300,11 +322,19 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
   bool _loading = true;
   bool _busy = false;
   String? _errorMessage;
+  LearningAudioController? _audioController;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _audioController ??= DrishtiScope.of(context).audioController;
     if (_loading && _errorMessage == null) _load();
+  }
+
+  @override
+  void dispose() {
+    _audioController?.stop(onlyIfMode: 'explore');
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -328,6 +358,7 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
         _simState = state;
         _loading = false;
       });
+      _narrateStage(state);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -360,13 +391,43 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
             predictionId: predictionId,
           );
       if (!mounted) return;
+      final newState = res['state'] as Map<String, dynamic>?;
+      final feedback = res['feedback_accessible'] as String?;
+      final outcomeTitle = res['outcome_title'] as String?;
+      final outcomeExplanation = res['outcome_explanation'] as String?;
       setState(() {
-        _simState = res['state'] as Map<String, dynamic>?;
-        _feedbackText = res['feedback_accessible'] as String?;
-        _outcomeTitle = res['outcome_title'] as String?;
-        _outcomeExplanation = res['outcome_explanation'] as String?;
+        _simState = newState;
+        _feedbackText = feedback;
+        _outcomeTitle = outcomeTitle;
+        _outcomeExplanation = outcomeExplanation;
         _busy = false;
       });
+      final stage =
+          (newState?['current_stage'] as Map<String, dynamic>?) ?? const {};
+      final stageId = stage['id'] as String? ?? 'stage';
+      if (action == 'predict' && feedback != null && feedback.isNotEmpty) {
+        _narrateExploreText(
+          sourceKey:
+              'explore:${widget.lessonId}:$stageId:predict:${predictionId ?? 'none'}',
+          text: feedback,
+          force: true,
+        );
+      } else if (action == 'perform_action') {
+        final combined = [outcomeTitle, outcomeExplanation]
+            .whereType<String>()
+            .where((s) => s.trim().isNotEmpty)
+            .join('. ');
+        if (combined.isNotEmpty) {
+          _narrateExploreText(
+            sourceKey: 'explore:${widget.lessonId}:$stageId:outcome',
+            text: combined,
+            force: true,
+          );
+        }
+      } else if ((action == 'next_stage' || action == 'reset') &&
+          newState != null) {
+        _narrateStage(newState, force: action == 'reset');
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -374,6 +435,47 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
         _busy = false;
       });
     }
+  }
+
+  void _narrateStage(Map<String, dynamic> state, {bool force = false}) {
+    if (!mounted) return;
+    final completed = state['completed'] as bool? ?? false;
+    if (completed) {
+      _narrateExploreText(
+        sourceKey: 'explore:${widget.lessonId}:complete',
+        text:
+            'Simulation Complete! You can take the adaptive quiz or restart the simulation.',
+        force: force,
+      );
+      return;
+    }
+    final stage = (state['current_stage'] as Map<String, dynamic>?) ?? const {};
+    final stageId = stage['id'] as String? ?? 'stage';
+    final title = stage['title'] as String? ?? 'Simulation Stage';
+    final prompt = stage['prompt'] as String? ?? '';
+    final spoken = prompt.isEmpty ? title : '$title. $prompt';
+    _narrateExploreText(
+      sourceKey: 'explore:${widget.lessonId}:$stageId:prompt',
+      text: spoken,
+      force: force,
+    );
+  }
+
+  void _narrateExploreText({
+    required String sourceKey,
+    required String text,
+    bool force = false,
+  }) {
+    if (!mounted || text.trim().isEmpty) return;
+    final controller = DrishtiScope.of(context);
+    controller.audioController.playLessonNarration(
+      sourceKey: sourceKey,
+      spokenText: text,
+      mode: 'explore',
+      language: controller.preferredLanguage,
+      speechSpeed: controller.accessibility.speechSpeed,
+      force: force,
+    );
   }
 
   @override
@@ -509,13 +611,10 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
             const SizedBox(height: AppConstants.spaceSm),
           ],
           if (_feedbackText != null) ...[
-            Semantics(
-              liveRegion: true,
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppConstants.spaceMd),
-                  child: Text(_feedbackText!, style: textTheme.bodyLarge),
-                ),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppConstants.spaceMd),
+                child: Text(_feedbackText!, style: textTheme.bodyLarge),
               ),
             ),
             const SizedBox(height: AppConstants.spaceMd),
@@ -530,27 +629,23 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
           if (actionExecuted) ...[
             if (_outcomeTitle != null || _outcomeExplanation != null) ...[
               const SizedBox(height: AppConstants.spaceMd),
-              Semantics(
-                liveRegion: true,
-                container: true,
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppConstants.spaceMd),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (_outcomeTitle != null)
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              _outcomeTitle!,
-                              style: textTheme.titleLarge,
-                            ),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppConstants.spaceMd),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_outcomeTitle != null)
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            _outcomeTitle!,
+                            style: textTheme.titleLarge,
                           ),
-                        if (_outcomeExplanation != null)
-                          Text(_outcomeExplanation!, style: textTheme.bodyLarge),
-                      ],
-                    ),
+                        ),
+                      if (_outcomeExplanation != null)
+                        Text(_outcomeExplanation!, style: textTheme.bodyLarge),
+                    ],
                   ),
                 ),
               ),
@@ -608,11 +703,35 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
   bool _loading = true;
   String? _errorMessage;
   int _sectionIndex = 0;
+  LearningAudioController? _audioController;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _audioController ??= DrishtiScope.of(context).audioController;
     if (_loading && _errorMessage == null) _load();
+  }
+
+  @override
+  void dispose() {
+    _audioController?.stop(onlyIfMode: 'read_touch');
+    super.dispose();
+  }
+
+  void _narrateSection(LessonSection section, {bool force = false}) {
+    if (!mounted) return;
+    final controller = DrishtiScope.of(context);
+    final text = section.spokenContent.trim().isNotEmpty
+        ? section.spokenContent
+        : section.accessibleText;
+    controller.audioController.playLessonNarration(
+      sourceKey: 'read_touch:${widget.lessonId}:${section.id}',
+      spokenText: text,
+      mode: 'read_touch',
+      language: controller.preferredLanguage,
+      speechSpeed: controller.accessibility.speechSpeed,
+      force: force,
+    );
   }
 
   Future<void> _load() async {
@@ -634,6 +753,9 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
         _sessionId = sessionId;
         _loading = false;
       });
+      if (content != null && content.sections.isNotEmpty) {
+        _narrateSection(content.sections.first, force: false);
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -760,8 +882,13 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
                   outlined: true,
                   onPressed: _sectionIndex > 0
                       ? () async {
-                          setState(() => _sectionIndex--);
+                          final prev = _sectionIndex - 1;
+                          await _audioController?.stop(
+                            onlyIfMode: 'read_touch',
+                          );
+                          setState(() => _sectionIndex = prev);
                           await _saveCheckpoint();
+                          _narrateSection(sections[prev], force: false);
                         }
                       : null,
                 ),
@@ -774,10 +901,14 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
                   onPressed: _sectionIndex + 1 < sections.length
                       ? () async {
                           final next = _sectionIndex + 1;
+                          await _audioController?.stop(
+                            onlyIfMode: 'read_touch',
+                          );
                           setState(() => _sectionIndex = next);
                           await _saveCheckpoint(
                             completed: next + 1 >= sections.length,
                           );
+                          _narrateSection(sections[next], force: false);
                         }
                       : null,
                 ),

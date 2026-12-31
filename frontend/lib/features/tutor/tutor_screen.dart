@@ -7,7 +7,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/network/drishti_api_client.dart';
 import '../../data/repositories/drishti_scope.dart';
 import '../../services/audio_recorder_service.dart';
-import '../../services/audio_service.dart';
+import '../../services/learning_audio_controller.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
 import 'tutor_models.dart';
@@ -42,36 +42,38 @@ class _TutorScreenState extends State<TutorScreen> {
   bool _audioPlaying = false;
   bool _isRecording = false;
   bool _initialized = false;
-  AudioService? _audioService;
+  LearningAudioController? _audioController;
 
   String? _errorMessage;
 
   String get _lessonId =>
       widget.tutorContext?.lessonId ?? 'les-water-cycle';
 
-  bool get _isAccessibleNavActive =>
-      MediaQuery.maybeOf(context)?.accessibleNavigation ?? false;
+  void _onAudioStateChanged() {
+    if (!mounted || _audioController == null) return;
+    final playing = _audioController!.isPlaying &&
+        _audioController!.activeMode == 'tutor';
+    if (_audioPlaying != playing) {
+      setState(() {
+        _audioPlaying = playing;
+        if (!playing &&
+            _audioStatus != null &&
+            _audioStatus!.startsWith('Playing')) {
+          _audioStatus = 'Audio finished.';
+        }
+      });
+    }
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    final service = DrishtiScope.of(context).audioService;
-    if (_audioService != service) {
-      _audioService?.onPlaybackStateChanged = null;
-      _audioService = service;
-      _audioService!.onPlaybackStateChanged = (playing) {
-        if (!mounted) return;
-        if (_audioPlaying != playing) {
-          setState(() {
-            _audioPlaying = playing;
-            if (!playing && _audioStatus != null &&
-                _audioStatus!.startsWith('Playing')) {
-              _audioStatus = 'Audio finished.';
-            }
-          });
-        }
-      };
+    final ctrl = DrishtiScope.of(context).audioController;
+    if (_audioController != ctrl) {
+      _audioController?.removeListener(_onAudioStateChanged);
+      _audioController = ctrl;
+      _audioController!.addListener(_onAudioStateChanged);
     }
 
     if (!_initialized) {
@@ -82,8 +84,8 @@ class _TutorScreenState extends State<TutorScreen> {
 
   @override
   void dispose() {
-    _audioService?.onPlaybackStateChanged = null;
-    _audioService?.stop();
+    _audioController?.removeListener(_onAudioStateChanged);
+    _audioController?.stop(onlyIfMode: 'tutor');
     _questionController.dispose();
     super.dispose();
   }
@@ -296,22 +298,15 @@ class _TutorScreenState extends State<TutorScreen> {
         _state = TutorInteractionState.responding;
       });
 
-      // Avoid dual-speech collision when TalkBack / accessible navigation is active:
-      // announce reply once via liveRegion and keep explicit Play/Replay controls.
-      final accessibleNavActive = _isAccessibleNavActive;
-      if (accessibleNavActive) {
-        setState(() {
-          _audioPlaying = false;
-          _audioStatus = audioAvailable &&
-                  audioBase64 != null &&
-                  audioBase64.isNotEmpty
-              ? 'Audio ready ($audioProvider). Tap Play Audio to listen.'
-              : (audioNote ?? 'Audio unavailable ($audioProvider).');
-        });
-      } else if (audioAvailable &&
+      // Play tutor audio through the centralized priority controller (preempts
+      // any lesson narration automatically). Reply text remains fully readable
+      // in the Semantics tree without liveRegion overlap.
+      if (audioAvailable &&
           audioBase64 != null &&
           audioBase64.isNotEmpty) {
-        final playback = await controller.audioService.playAudioBytes(
+        final playback =
+            await controller.audioController.playTutorAudioBytes(
+          sourceKey: 'tutor:${reply.spokenText.hashCode}',
           audioBase64: audioBase64,
           provider: audioProvider,
           speechSpeed: controller.accessibility.speechSpeed,
@@ -411,14 +406,8 @@ class _TutorScreenState extends State<TutorScreen> {
         _state = TutorInteractionState.responding;
       });
 
-      if (!_isAccessibleNavActive) {
-        await _speakReply(reply);
-      } else {
-        setState(() {
-          _audioPlaying = false;
-          _audioStatus = 'Tap Play Audio to hear this reply.';
-        });
-      }
+      // Always speak tutor response via centralized priority audio controller.
+      await _speakReply(reply);
     } on ApiException catch (e) {
       if (!mounted) return;
 
@@ -442,8 +431,9 @@ class _TutorScreenState extends State<TutorScreen> {
     final controller = DrishtiScope.of(context);
 
     try {
-      final res = await controller.audioService.playSpokenText(
-        reply.spokenText,
+      final res = await controller.audioController.playTutorText(
+        sourceKey: 'tutor:${reply.spokenText.hashCode}',
+        spokenText: reply.spokenText,
         language: reply.language,
         speechSpeed: controller.accessibility.speechSpeed,
       );
@@ -559,14 +549,11 @@ class _TutorScreenState extends State<TutorScreen> {
 
                     const SizedBox(height: AppConstants.spaceXs),
 
-                    // Intentional single reply liveRegion: active when TalkBack is
-                    // reading the reply (and paused while Drishti TTS is playing).
-                    Semantics(
-                      liveRegion: !_audioPlaying,
-                      child: Text(
-                        _lastReply!.accessibleText,
-                        style: textTheme.bodyLarge,
-                      ),
+                    // Keep full tutor reply accessible for TalkBack swipe & Braille
+                    // without liveRegion so TalkBack never talks over Sarvam TTS.
+                    Text(
+                      _lastReply!.accessibleText,
+                      style: textTheme.bodyLarge,
                     ),
 
                     if (_tutorProvider != null) ...[

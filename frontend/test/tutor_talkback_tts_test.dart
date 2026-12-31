@@ -3,9 +3,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:drishti/app/app.dart';
+import 'package:drishti/core/network/drishti_api_client.dart';
+import 'package:drishti/data/repositories/api_repositories.dart';
 import 'package:drishti/data/repositories/drishti_scope.dart';
 import 'package:drishti/services/audio_recorder_service.dart';
 import 'package:drishti/services/audio_service.dart';
+import 'package:drishti/services/learning_audio_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -117,9 +120,170 @@ MockClient _tutorBackend() {
 }
 
 void main() {
-  group('TalkBack & TTS Coordination Fixes', () {
+  group('LearningAudioController', () {
+    test(
+      'deduplicates lesson narration unless force is true',
+      () async {
+        final player = _ControllablePlayer();
+        final api = DrishtiApiClient(
+          baseUrl: 'http://127.0.0.1:8000',
+          httpClient: _tutorBackend(),
+        );
+        final service = AudioService(ApiVoiceRepository(api), player: player);
+        final ctrl = LearningAudioController(service);
+
+        final first = await ctrl.playLessonNarration(
+          sourceKey: 'listen:les-1:sec-1',
+          spokenText: 'Welcome to the water cycle.',
+          mode: 'listen',
+        );
+        expect(first?.playbackStarted, isTrue);
+        expect(player.playCalls, 1);
+
+        final dup = await ctrl.playLessonNarration(
+          sourceKey: 'listen:les-1:sec-1',
+          spokenText: 'Welcome to the water cycle.',
+          mode: 'listen',
+        );
+        expect(dup, isNull);
+        expect(player.playCalls, 1);
+
+        final forced = await ctrl.playLessonNarration(
+          sourceKey: 'listen:les-1:sec-1',
+          spokenText: 'Welcome to the water cycle.',
+          mode: 'listen',
+          force: true,
+        );
+        expect(forced?.playbackStarted, isTrue);
+        expect(player.playCalls, 2);
+
+        ctrl.dispose();
+        await service.dispose();
+      },
+    );
+
+    test(
+      'tutor priority preempts lesson and lesson cannot preempt active tutor',
+      () async {
+        final player = _ControllablePlayer();
+        final api = DrishtiApiClient(
+          baseUrl: 'http://127.0.0.1:8000',
+          httpClient: _tutorBackend(),
+        );
+        final service = AudioService(ApiVoiceRepository(api), player: player);
+        final ctrl = LearningAudioController(service);
+
+        await ctrl.playLessonNarration(
+          sourceKey: 'listen:les-1:sec-1',
+          spokenText: 'Water evaporates when heated.',
+          mode: 'listen',
+        );
+        expect(ctrl.activePriority, AudioPriority.lesson);
+        expect(ctrl.isPlaying, isTrue);
+
+        await ctrl.playTutorText(
+          sourceKey: 'tutor:m1',
+          spokenText: 'Heavy drops fall as rain.',
+        );
+        expect(ctrl.activePriority, AudioPriority.tutor);
+        expect(ctrl.activeMode, 'tutor');
+        expect(player.stopCalls, greaterThanOrEqualTo(1));
+
+        final blocked = await ctrl.playLessonNarration(
+          sourceKey: 'listen:les-1:sec-2',
+          spokenText: 'Clouds form high in the sky.',
+          mode: 'listen',
+        );
+        expect(blocked, isNull);
+        expect(ctrl.activeMode, 'tutor');
+
+        // stop(onlyIfMode: 'listen') must NOT stop active tutor audio
+        await ctrl.stop(onlyIfMode: 'listen');
+        expect(ctrl.isPlaying, isTrue);
+        expect(ctrl.activeMode, 'tutor');
+
+        // stop(onlyIfMode: 'tutor') stops active tutor audio
+        await ctrl.stop(onlyIfMode: 'tutor');
+        expect(ctrl.isPlaying, isFalse);
+
+        ctrl.dispose();
+        await service.dispose();
+      },
+    );
+
+    test(
+      'cancels stale synthesis request when a newer request arrives',
+      () async {
+        final wavB64 = base64Encode(Uint8List.fromList([82, 73, 70, 70, 1, 2]));
+        final firstCompleter = Completer<http.Response>();
+        var callIndex = 0;
+
+        final mock = MockClient((req) async {
+          if (req.url.path == '/api/voice/synthesize') {
+            callIndex++;
+            if (callIndex == 1) {
+              return firstCompleter.future;
+            }
+            return _json({
+              'status': 'success',
+              'result': {
+                'audio_available': true,
+                'audio_base64': wavB64,
+                'provider': 'sarvam',
+              },
+            });
+          }
+          return _json({'detail': 'Not found'}, 404);
+        });
+
+        final player = _ControllablePlayer();
+        final api = DrishtiApiClient(
+          baseUrl: 'http://127.0.0.1:8000',
+          httpClient: mock,
+        );
+        final service = AudioService(ApiVoiceRepository(api), player: player);
+        final ctrl = LearningAudioController(service);
+
+        final req1 = ctrl.playLessonNarration(
+          sourceKey: 'listen:les-1:sec-1',
+          spokenText: 'First section.',
+          mode: 'listen',
+        );
+        // Allow req1 to pass stop() and start its /api/voice/synthesize call.
+        await Future<void>.delayed(Duration.zero);
+        final req2 = ctrl.playLessonNarration(
+          sourceKey: 'listen:les-1:sec-2',
+          spokenText: 'Second section.',
+          mode: 'listen',
+        );
+
+        final res2 = await req2;
+        expect(res2?.playbackStarted, isTrue);
+        expect(ctrl.activeSourceKey, 'listen:les-1:sec-2');
+
+        firstCompleter.complete(
+          _json({
+            'status': 'success',
+            'result': {
+              'audio_available': true,
+              'audio_base64': wavB64,
+              'provider': 'sarvam',
+            },
+          }),
+        );
+        final res1 = await req1;
+        expect(res1?.playbackStarted, isFalse);
+        expect(ctrl.activeSourceKey, 'listen:les-1:sec-2');
+
+        ctrl.dispose();
+        await service.dispose();
+      },
+    );
+  });
+
+  group('TalkBack & TTS Coordination (Drishti Primary Voice)', () {
     testWidgets(
-      'does NOT auto-play TTS when accessibleNavigation is true; explicit Play works and suppresses liveRegions while playing',
+      'auto-plays TTS even when accessibleNavigation is true and keeps reply non-liveRegion',
       (tester) async {
         final handle = tester.ensureSemantics();
         final player = _ControllablePlayer();
@@ -141,38 +305,22 @@ void main() {
         await tester.tap(find.text('Why does it rain?'));
         await tester.pumpAndSettle();
 
-        // No automatic TTS playback while TalkBack is active!
-        expect(player.playCalls, 0);
-        expect(find.text('Heavy drops fall as rain.'), findsOneWidget);
-        expect(find.text('Tap Play Audio to hear this reply.'), findsOneWidget);
-
-        // Explicit Play Audio starts playback and pauses redundant liveRegions
-        final playBtn = find.text('Play Audio');
-        await tester.ensureVisible(playBtn);
-        await tester.tap(playBtn);
-        await tester.pumpAndSettle();
+        // Drishti TTS is primary: auto-plays even when TalkBack is active
         expect(player.playCalls, 1);
+        expect(find.text('Heavy drops fall as rain.'), findsOneWidget);
         expect(find.text('Pause Audio'), findsOneWidget);
 
-        final replyNodeDuring = tester.getSemantics(
+        // Full reply text stays readable in the Semantics tree but NOT liveRegion
+        final replyNode = tester.getSemantics(
           find.text('Heavy drops fall as rain.'),
         );
-        expect(
-          replyNodeDuring.flagsCollection.isLiveRegion,
-          isFalse,
-        );
+        expect(replyNode.flagsCollection.isLiveRegion, isFalse);
 
-        // Playback completes -> normal TalkBack liveRegion resumes!
+        // Playback completes -> status resets cleanly
         player.simulateComplete();
         await tester.pumpAndSettle();
         expect(find.text('Audio finished.'), findsOneWidget);
-        final replyNodeAfter = tester.getSemantics(
-          find.text('Heavy drops fall as rain.'),
-        );
-        expect(
-          replyNodeAfter.flagsCollection.isLiveRegion,
-          isTrue,
-        );
+        expect(find.text('Play Audio'), findsOneWidget);
 
         handle.dispose();
       },

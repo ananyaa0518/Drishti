@@ -8,6 +8,7 @@ import '../../core/network/drishti_api_client.dart';
 import '../../core/storage/local_storage_service.dart';
 import '../../services/audio_recorder_service.dart';
 import '../../services/audio_service.dart';
+import '../../services/learning_audio_controller.dart';
 import '../models/child_profile.dart';
 import 'api_repositories.dart';
 import 'drishti_repositories.dart';
@@ -41,6 +42,7 @@ class DrishtiController extends ChangeNotifier {
     required this.tutorRepository,
     required this.voiceRepository,
     required this.audioService,
+    required this.audioController,
     required this.recorderService,
     required this.apiClient,
   });
@@ -57,6 +59,7 @@ class DrishtiController extends ChangeNotifier {
     final localStorage = storage ?? InMemoryLocalStorageService();
     final client = DrishtiApiClient(baseUrl: baseUrl, httpClient: httpClient);
     final voiceRepo = ApiVoiceRepository(client);
+    final audioService = AudioService(voiceRepo, player: audioPlayer);
     return DrishtiController(
       storage: localStorage,
       profileRepository: LocalProfileRepository(localStorage),
@@ -67,7 +70,8 @@ class DrishtiController extends ChangeNotifier {
       simulationRepository: ApiSimulationRepository(client),
       tutorRepository: ApiTutorRepository(client),
       voiceRepository: voiceRepo,
-      audioService: AudioService(voiceRepo, player: audioPlayer),
+      audioService: audioService,
+      audioController: LearningAudioController(audioService),
       recorderService: recorderService ?? PlatformAudioRecorderService(),
       apiClient: client,
     );
@@ -83,6 +87,7 @@ class DrishtiController extends ChangeNotifier {
   final ApiTutorRepository tutorRepository;
   final ApiVoiceRepository voiceRepository;
   final AudioService audioService;
+  final LearningAudioController audioController;
   final AudioRecorderService recorderService;
   final DrishtiApiClient apiClient;
 
@@ -168,6 +173,7 @@ class DrishtiController extends ChangeNotifier {
 
   @override
   void dispose() {
+    audioController.dispose();
     audioService.dispose();
     apiClient.close();
     super.dispose();
