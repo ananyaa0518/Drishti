@@ -8,6 +8,7 @@ import '../../data/repositories/drishti_scope.dart';
 import '../../services/learning_audio_controller.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
+import '../../shared/widgets/narration_managed_content.dart';
 import '../tutor/tutor_models.dart';
 
 /// A. LISTEN MODE — fetches lesson content and TTS strictly from FastAPI.
@@ -192,11 +193,19 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(section.spokenContent, style: textTheme.bodyLarge),
+                  NarrationManagedContent(
+                    controller: DrishtiScope.of(context).audioController,
+                    mode: 'listen',
+                    child: Text(
+                      section.spokenContent,
+                      style: textTheme.bodyLarge,
+                    ),
+                  ),
                   if (_audioNote != null) ...[
                     const SizedBox(height: AppConstants.spaceXs),
                     Semantics(
-                      liveRegion: true,
+                      // Avoid announcing "Playing narration..." over Drishti TTS.
+                      liveRegion: !_isPlaying,
                       child: Text(_audioNote!, style: textTheme.bodyMedium),
                     ),
                   ],
@@ -586,7 +595,14 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
             ),
           ),
           const SizedBox(height: AppConstants.spaceSm),
-          Text(stage['prompt'] as String? ?? '', style: textTheme.bodyLarge),
+          NarrationManagedContent(
+            controller: DrishtiScope.of(context).audioController,
+            mode: 'explore',
+            child: Text(
+              stage['prompt'] as String? ?? '',
+              style: textTheme.bodyLarge,
+            ),
+          ),
           const SizedBox(height: AppConstants.spaceMd),
           Text('Step 1: Make a Prediction', style: textTheme.titleMedium),
           const SizedBox(height: AppConstants.spaceXs),
@@ -614,7 +630,11 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(AppConstants.spaceMd),
-                child: Text(_feedbackText!, style: textTheme.bodyLarge),
+                child: NarrationManagedContent(
+                  controller: DrishtiScope.of(context).audioController,
+                  mode: 'explore',
+                  child: Text(_feedbackText!, style: textTheme.bodyLarge),
+                ),
               ),
             ),
             const SizedBox(height: AppConstants.spaceMd),
@@ -644,7 +664,14 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
                           ),
                         ),
                       if (_outcomeExplanation != null)
-                        Text(_outcomeExplanation!, style: textTheme.bodyLarge),
+                        NarrationManagedContent(
+                          controller: DrishtiScope.of(context).audioController,
+                          mode: 'explore',
+                          child: Text(
+                            _outcomeExplanation!,
+                            style: textTheme.bodyLarge,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -827,7 +854,14 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(AppConstants.spaceMd),
-              child: Text(section.accessibleText, style: textTheme.bodyLarge),
+              child: NarrationManagedContent(
+                controller: DrishtiScope.of(context).audioController,
+                mode: 'read_touch',
+                child: Text(
+                  section.accessibleText,
+                  style: textTheme.bodyLarge,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: AppConstants.spaceMd),

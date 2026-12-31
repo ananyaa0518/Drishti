@@ -10,6 +10,7 @@ import '../../services/audio_recorder_service.dart';
 import '../../services/learning_audio_controller.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
+import '../../shared/widgets/narration_managed_content.dart';
 import 'tutor_models.dart';
 
 /// Drishti AI Tutor:
@@ -601,11 +602,16 @@ class _TutorScreenState extends State<TutorScreen> {
 
                     const SizedBox(height: AppConstants.spaceXs),
 
-                    // Keep full tutor reply accessible for TalkBack swipe & Braille
-                    // without liveRegion so TalkBack never talks over Sarvam TTS.
-                    Text(
-                      _lastReply!.accessibleText,
-                      style: textTheme.bodyLarge,
+                    // Exclude semantics ONLY while Drishti TTS is actively
+                    // speaking this reply so TalkBack does not duplicate it.
+                    // Exposed again immediately on pause, stop, or completion.
+                    NarrationManagedContent(
+                      controller: controller.audioController,
+                      mode: 'tutor',
+                      child: Text(
+                        _lastReply!.accessibleText,
+                        style: textTheme.bodyLarge,
+                      ),
                     ),
 
                     if (_tutorProvider != null) ...[

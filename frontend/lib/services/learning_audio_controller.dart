@@ -51,6 +51,16 @@ class LearningAudioController extends ChangeNotifier {
   bool get isRequesting => _isRequesting;
   String? get lastError => _lastError;
 
+  /// Returns `true` while Drishti TTS is actively playing audio for [mode]
+  /// (and optional [sourceKey]). Used by `NarrationManagedContent` so TalkBack
+  /// does not read the same educational passage simultaneously.
+  bool isNarrating({required String mode, String? sourceKey}) {
+    if (!_isPlaying) return false;
+    if (_activeMode != mode) return false;
+    if (sourceKey != null && _activeSourceKey != sourceKey) return false;
+    return true;
+  }
+
   void _handleUnderlyingPlaybackChange(bool playing) {
     if (_isPlaying != playing) {
       _isPlaying = playing;

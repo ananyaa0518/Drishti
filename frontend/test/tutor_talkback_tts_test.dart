@@ -9,6 +9,7 @@ import 'package:drishti/data/repositories/drishti_scope.dart';
 import 'package:drishti/services/audio_recorder_service.dart';
 import 'package:drishti/services/audio_service.dart';
 import 'package:drishti/services/learning_audio_controller.dart';
+import 'package:drishti/shared/widgets/narration_managed_content.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -117,6 +118,16 @@ MockClient _tutorBackend() {
     }
     return _json({'detail': 'Not found'}, 404);
   });
+}
+
+bool _isExcludedByNarration(WidgetTester tester, String text) {
+  final textFinder = find.text(text);
+  final excludeFinder = find.ancestor(
+    of: textFinder,
+    matching: find.byType(ExcludeSemantics),
+  );
+  if (excludeFinder.evaluate().isEmpty) return false;
+  return tester.widget<ExcludeSemantics>(excludeFinder.first).excluding;
 }
 
 void main() {
@@ -312,18 +323,26 @@ void main() {
         expect(find.text('Heavy drops fall as rain.'), findsOneWidget);
         expect(find.text('Pause Audio'), findsOneWidget);
 
-        // Full reply text stays readable in the Semantics tree but NOT liveRegion
-        final replyNode = tester.getSemantics(
-          find.text('Heavy drops fall as rain.'),
+        // While Drishti TTS is actively narrating, reply semantics are excluded
+        // so TalkBack does not duplicate the narration. Controls stay exposed!
+        expect(
+          _isExcludedByNarration(tester, 'Heavy drops fall as rain.'),
+          isTrue,
         );
-        expect(replyNode.flagsCollection.isLiveRegion, isFalse);
+        expect(find.bySemanticsLabel('Pause Audio'), findsOneWidget);
+        expect(find.bySemanticsLabel('Stop Audio'), findsOneWidget);
 
-        // Playback completes -> status resets cleanly
+        // Playback completes -> status resets cleanly and reply text is exposed
+        // again for TalkBack and refreshable Braille displays.
         player.simulateComplete();
         await tester.pumpAndSettle();
         expect(find.text('Audio finished.'), findsOneWidget);
         expect(find.text('Replay Response'), findsOneWidget);
         expect(find.text('Play Audio'), findsNothing);
+        expect(
+          _isExcludedByNarration(tester, 'Heavy drops fall as rain.'),
+          isFalse,
+        );
 
         handle.dispose();
       },
@@ -434,6 +453,77 @@ void main() {
 
         expect(synthesizeCalls, 1);
         expect(player.playCalls, 2);
+      },
+    );
+
+    testWidgets(
+      'NarrationManagedContent excludes text only while matching mode is playing',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        final player = _ControllablePlayer();
+        final api = DrishtiApiClient(
+          baseUrl: 'http://127.0.0.1:8000',
+          httpClient: _tutorBackend(),
+        );
+        final service = AudioService(ApiVoiceRepository(api), player: player);
+        final ctrl = LearningAudioController(service);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  NarrationManagedContent(
+                    controller: ctrl,
+                    mode: 'listen',
+                    child: const Text('Water evaporates when heated.'),
+                  ),
+                  const Text('Braille reference stays exposed.'),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        // Idle: both educational text and Braille text are exposed
+        expect(
+          _isExcludedByNarration(tester, 'Water evaporates when heated.'),
+          isFalse,
+        );
+        expect(
+          find.bySemanticsLabel('Braille reference stays exposed.'),
+          findsOneWidget,
+        );
+
+        // Playing listen narration: narrated text excluded, Braille stays exposed
+        await ctrl.playLessonNarration(
+          sourceKey: 'listen:les-1:sec-1',
+          spokenText: 'Water evaporates when heated.',
+          mode: 'listen',
+        );
+        await tester.pump();
+        expect(
+          _isExcludedByNarration(tester, 'Water evaporates when heated.'),
+          isTrue,
+        );
+        expect(
+          find.bySemanticsLabel('Braille reference stays exposed.'),
+          findsOneWidget,
+        );
+
+        // Paused: narrated text exposed again
+        await ctrl.pause();
+        await tester.pump();
+        expect(
+          _isExcludedByNarration(tester, 'Water evaporates when heated.'),
+          isFalse,
+        );
+
+        // Unmount before disposing controller & service.
+        await tester.pumpWidget(const SizedBox.shrink());
+        ctrl.dispose();
+        handle.dispose();
+        await tester.runAsync(() => service.dispose());
       },
     );
 
