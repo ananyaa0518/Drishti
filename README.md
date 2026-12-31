@@ -60,6 +60,11 @@ All third-party API keys are securely stored on the backend.
 - **Accessibility:** Flutter Semantics, TalkBack support, large touch targets, high-contrast themes, and separate spoken and accessible text.
 
 ---
+## Effective Use of GenAI
+
+Drishti integrates **Mistral AI** as a lesson-aware tutor that provides child-friendly explanations, answers questions, and offers hints in Hindi and English. Combined with **Gnani AI's speech services**, children can ask questions using their voice and automatically hear AI-generated responses, making learning more interactive and independent.
+
+---
 # Architecture
                          DRISHTI FLUTTER APP
                                   |
