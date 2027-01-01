@@ -31,39 +31,86 @@ abstract class AudioBytePlayer {
   Future<void> dispose();
 }
 
-/// Production player backed by `just_audio` and configured via `audio_session`
-/// for speech playback alongside Android accessibility services.
+/// Production player backed by `just_audio` and managed by a single explicit
+/// `audio_session` owner.
+///
+/// Key fixes for Android TalkBack / speech coexistence:
+/// 1. `handleInterruptions: false` and `handleAudioSessionActivation: false`
+///    prevent `just_audio` and our `AudioSession` listener from double-handling
+///    focus events.
+/// 2. Explicit `session.setActive(true)` requests Android audio focus before
+///    playback starts, and `setActive(false)` releases it on pause/stop/complete.
+/// 3. Transient `duck` events lower volume briefly instead of calling `pause()`,
+///    so TalkBack/system dings never permanently silence Drishti narration.
+/// 4. Transient `pause` events pause only when active and auto-resume when the
+///    interruption ends (never after a manual pause/stop).
+/// 5. `_player.play()` is NOT awaited until completion — `just_audio`'s
+///    `play()` Future completes when playback ends/pauses/stops, not when it
+///    starts. Starting playback unawaited and tracking `playerStateStream`
+///    ensures `isPlaying` and `NarrationManagedContent` are accurate for the
+///    ENTIRE playback duration.
+///
+/// Note: Android does NOT allow third-party apps to globally mute or block
+/// TalkBack (`USAGE_ASSISTANCE_ACCESSIBILITY`). These settings coordinate
+/// media/speech focus cleanly without attempting to disable TalkBack.
 class JustAudioBytePlayer implements AudioBytePlayer {
-  JustAudioBytePlayer() : _player = ja.AudioPlayer() {
+  JustAudioBytePlayer()
+      : _player = ja.AudioPlayer(
+          handleInterruptions: false,
+          handleAudioSessionActivation: false,
+        ) {
     _configureAudioSession();
     _stateSub = _player.playerStateStream.listen((state) {
+      debugPrint(
+        'JustAudio state: playing=${state.playing} '
+        'processing=${state.processingState}',
+      );
       final active =
           state.playing && state.processingState != ja.ProcessingState.completed;
       if (!_playingController.isClosed) {
         _playingController.add(active);
       }
       if (state.processingState == ja.ProcessingState.completed) {
-        // Reset position/state so replay works cleanly.
-        _player.pause();
+        _pausedByInterruption = false;
+        _manualStopOrPause = false;
+        // Reset position/state so replay works cleanly and release focus.
+        unawaited(_player.pause());
+        unawaited(_setSessionActive(false));
       }
     });
+    _eventSub = _player.playbackEventStream.listen(
+      (_) {},
+      onError: (Object error, StackTrace _) {
+        debugPrint('JustAudio playbackEvent error: ${error.runtimeType}');
+        if (!_playingController.isClosed) {
+          _playingController.add(false);
+        }
+      },
+    );
   }
 
   final ja.AudioPlayer _player;
   final StreamController<bool> _playingController =
       StreamController<bool>.broadcast();
+  AudioSession? _session;
   StreamSubscription<ja.PlayerState>? _stateSub;
+  StreamSubscription<ja.PlaybackEvent>? _eventSub;
   StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
-  bool _sessionConfigured = false;
+  Future<void>? _configureFuture;
+  bool _pausedByInterruption = false;
+  bool _manualStopOrPause = false;
 
   @override
   Stream<bool> get playingStream => _playingController.stream;
 
-  Future<void> _configureAudioSession() async {
-    if (_sessionConfigured) return;
-    _sessionConfigured = true;
+  Future<void> _configureAudioSession() {
+    return _configureFuture ??= _doConfigureAudioSession();
+  }
+
+  Future<void> _doConfigureAudioSession() async {
     try {
       final session = await AudioSession.instance;
+      _session = session;
       await session.configure(
         const AudioSessionConfiguration(
           avAudioSessionCategory: AVAudioSessionCategory.playback,
@@ -72,17 +119,73 @@ class JustAudioBytePlayer implements AudioBytePlayer {
             contentType: AndroidAudioContentType.speech,
             usage: AndroidAudioUsage.media,
           ),
-          androidAudioFocusGainType:
-              AndroidAudioFocusGainType.gainTransientMayDuck,
+          androidAudioFocusGainType: AndroidAudioFocusGainType.gainTransient,
         ),
       );
-      _interruptionSub = session.interruptionEventStream.listen((event) {
-        if (event.begin) {
-          _player.pause();
-        }
-      });
+      _interruptionSub = session.interruptionEventStream.listen(
+        _handleInterruption,
+      );
+      debugPrint('AudioSession configured: speech/media/gainTransient');
     } catch (error) {
       debugPrint('AudioSession configure error: ${error.runtimeType}');
+    }
+  }
+
+  void _handleInterruption(AudioInterruptionEvent event) {
+    debugPrint(
+      'AudioSession interruption: begin=${event.begin} type=${event.type}',
+    );
+    if (event.begin) {
+      switch (event.type) {
+        case AudioInterruptionType.duck:
+          // Duck temporarily instead of pausing so brief events never kill
+          // Drishti's narration.
+          unawaited(_player.setVolume(0.45));
+        case AudioInterruptionType.pause:
+          if (_player.playing && !_manualStopOrPause) {
+            _pausedByInterruption = true;
+            unawaited(_player.pause());
+          }
+        case AudioInterruptionType.unknown:
+          // Permanent focus loss (e.g., phone call / another media app).
+          _pausedByInterruption = false;
+          unawaited(_player.pause());
+      }
+    } else {
+      switch (event.type) {
+        case AudioInterruptionType.duck:
+          unawaited(_player.setVolume(1.0));
+        case AudioInterruptionType.pause:
+          if (_pausedByInterruption && !_manualStopOrPause) {
+            _pausedByInterruption = false;
+            unawaited(_resumeAfterInterruption());
+          }
+        case AudioInterruptionType.unknown:
+          break;
+      }
+    }
+  }
+
+  Future<void> _resumeAfterInterruption() async {
+    await _setSessionActive(true);
+    unawaited(_player.setVolume(1.0));
+    unawaited(
+      _player.play().catchError((Object error) {
+        debugPrint('JustAudio resume error: ${error.runtimeType}');
+      }),
+    );
+  }
+
+  Future<bool> _setSessionActive(bool active) async {
+    final session = _session;
+    if (session == null) return false;
+    try {
+      final granted = await session.setActive(active);
+      debugPrint('AudioSession setActive($active) -> $granted');
+      return granted;
+    } catch (error) {
+      debugPrint('AudioSession setActive($active) error: ${error.runtimeType}');
+      return false;
     }
   }
 
@@ -92,22 +195,56 @@ class JustAudioBytePlayer implements AudioBytePlayer {
     double speed = 1.0,
   }) async {
     await _configureAudioSession();
+    _manualStopOrPause = false;
+    _pausedByInterruption = false;
+
+    final granted = await _setSessionActive(true);
+    if (!granted) {
+      debugPrint(
+        'AudioSession warning: focus not granted; attempting playback anyway.',
+      );
+    }
+
     final encoded = base64Encode(bytes);
     await _player.setUrl('data:audio/wav;base64,$encoded');
+    await _player.setVolume(1.0);
     await _player.setSpeed(speed.clamp(0.5, 2.0));
-    await _player.play();
+
+    // Do NOT await _player.play() — in just_audio it completes when playback
+    // finishes/pauses/stops, not when playback starts. playerStateStream tracks
+    // actual playing & completion state.
+    unawaited(
+      _player.play().catchError((Object error) {
+        debugPrint('JustAudio play error: ${error.runtimeType}');
+        if (!_playingController.isClosed) {
+          _playingController.add(false);
+        }
+      }),
+    );
   }
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pause() async {
+    _manualStopOrPause = true;
+    _pausedByInterruption = false;
+    await _player.pause();
+    await _setSessionActive(false);
+  }
 
   @override
-  Future<void> stop() => _player.stop();
+  Future<void> stop() async {
+    _manualStopOrPause = true;
+    _pausedByInterruption = false;
+    await _player.stop();
+    await _setSessionActive(false);
+  }
 
   @override
   Future<void> dispose() async {
     await _stateSub?.cancel();
+    await _eventSub?.cancel();
     await _interruptionSub?.cancel();
+    await _setSessionActive(false);
     await _playingController.close();
     await _player.dispose();
   }
