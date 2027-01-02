@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../data/repositories/drishti_scope.dart';
+import '../../services/learning_audio_controller.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
 
-/// Screen 1 of F2 Onboarding: Friendly Welcome screen with audio introduction.
+/// Screen 1 of F2 Onboarding: Friendly Welcome screen with centralized
+/// auto-narration through [LearningAudioController].
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -15,7 +17,58 @@ class WelcomeScreen extends StatefulWidget {
 }
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
+  LearningAudioController? _audioController;
   bool _isPlaying = false;
+  bool _autoPlayed = false;
+
+  void _onAudioStateChanged() {
+    if (!mounted || _audioController == null) return;
+    final playing =
+        _audioController!.isPlaying && _audioController!.activeMode == 'welcome';
+    if (_isPlaying != playing) {
+      setState(() => _isPlaying = playing);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = DrishtiScope.of(context);
+    final audioCtrl = controller.audioController;
+    if (_audioController != audioCtrl) {
+      _audioController?.removeListener(_onAudioStateChanged);
+      _audioController = audioCtrl;
+      _audioController!.addListener(_onAudioStateChanged);
+    }
+
+    if (!_autoPlayed) {
+      _autoPlayed = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _playIntro(force: false);
+      });
+    }
+  }
+
+  Future<void> _playIntro({required bool force}) async {
+    if (!mounted) return;
+    final controller = DrishtiScope.of(context);
+    await controller.audioController.playLessonNarration(
+      sourceKey: 'welcome:intro',
+      spokenText: controller.strings.welcomeSpokenIntro,
+      mode: 'welcome',
+      language: controller.preferredLanguage,
+      speechSpeed: controller.accessibility.speechSpeed,
+      force: force,
+    );
+  }
+
+  @override
+  void dispose() {
+    _audioController?.removeListener(_onAudioStateChanged);
+    _audioController?.stop(onlyIfMode: 'welcome');
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,23 +116,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             isPlaying: _isPlaying,
             accessibleSummary: strings.welcomeSpokenIntro,
             onTogglePlay: () {
-              setState(() => _isPlaying = !_isPlaying);
               if (_isPlaying) {
-                controller.audioService.playSpokenText(
-                  strings.welcomeSpokenIntro,
-                  language: controller.preferredLanguage,
-                );
+                _audioController?.stop(onlyIfMode: 'welcome');
               } else {
-                controller.audioService.stop();
+                _playIntro(force: true);
               }
             },
-            onRepeat: () {
-              setState(() => _isPlaying = true);
-              controller.audioService.playSpokenText(
-                strings.welcomeSpokenIntro,
-                language: controller.preferredLanguage,
-              );
-            },
+            onRepeat: () => _playIntro(force: true),
           ),
           const SizedBox(height: AppConstants.spaceXl),
           AccessibleButton(
