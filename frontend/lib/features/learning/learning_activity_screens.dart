@@ -27,6 +27,9 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
   String? _errorMessage;
   int _sectionIndex = 0;
   bool _isPlaying = false;
+  bool _isPaused = false;
+  bool _isCompleted = false;
+  bool _audioFailed = false;
   String? _audioNote;
   double _playbackSpeed = 1.0;
   LearningAudioController? _audioController;
@@ -37,11 +40,11 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
         _audioController!.isPlaying && _audioController!.activeMode == 'listen';
     if (_isPlaying != playing) {
       setState(() {
+        final wasPlaying = _isPlaying;
         _isPlaying = playing;
-        if (!playing &&
-            _audioNote != null &&
-            _audioNote!.startsWith('Playing')) {
-          _audioNote = 'Audio finished.';
+        if (wasPlaying && !playing && !_isPaused && !_audioFailed) {
+          _isCompleted = true;
+          _audioNote = 'Done';
         }
       });
     }
@@ -121,6 +124,12 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
 
   Future<void> _playSection(LessonSection section, {bool force = true}) async {
     final controller = DrishtiScope.of(context);
+    setState(() {
+      _isPaused = false;
+      _isCompleted = false;
+      _audioFailed = false;
+      _audioNote = null;
+    });
     try {
       final res = await controller.audioController.playLessonNarration(
         sourceKey: 'listen:${widget.lessonId}:${section.id}',
@@ -133,16 +142,18 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
       if (!mounted || res == null) return;
       setState(() {
         _isPlaying = res.playbackStarted;
-        _audioNote = res.note ??
-            res.errorMessage ??
-            (res.playbackStarted
-                ? 'Playing narration (${res.provider}).'
-                : 'Audio unavailable from provider (${res.provider}).');
+        _audioFailed = !res.playbackStarted;
+        _audioNote = res.playbackStarted
+            ? null
+            : (res.errorMessage ??
+                res.note ??
+                'Audio unavailable. You can read the text below.');
       });
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
         _isPlaying = false;
+        _audioFailed = true;
         _audioNote = e.message;
       });
     }
@@ -155,6 +166,9 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
     setState(() {
       _sectionIndex = index;
       _isPlaying = false;
+      _isPaused = false;
+      _isCompleted = false;
+      _audioFailed = false;
       _audioNote = null;
     });
     await _saveCheckpoint(completed: total > 0 && index + 1 >= total);
@@ -215,70 +229,125 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  NarrationManagedContent(
-                    controller: DrishtiScope.of(context).audioController,
-                    mode: 'listen',
-                    child: Text(
+                  // Audio-first status row (replaces lengthy paragraph during playback).
+                  if (_isPlaying) ...[
+                    Row(
+                      children: [
+                        const ExcludeSemantics(
+                          child: Icon(Icons.graphic_eq, size: 20),
+                        ),
+                        const SizedBox(width: AppConstants.spaceXs),
+                        Text('Playing', style: textTheme.titleMedium),
+                      ],
+                    ),
+                  ] else if (_isCompleted) ...[
+                    Row(
+                      children: [
+                        const ExcludeSemantics(
+                          child: Icon(Icons.check_circle_outline, size: 20),
+                        ),
+                        const SizedBox(width: AppConstants.spaceXs),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text('Done', style: textTheme.titleMedium),
+                        ),
+                      ],
+                    ),
+                  ] else if (_isPaused) ...[
+                    Text('Paused', style: textTheme.titleMedium),
+                  ],
+
+                  // Accessible text fallback ONLY when TTS failed or stopped.
+                  if (_audioFailed) ...[
+                    if (_audioNote != null) ...[
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(_audioNote!, style: textTheme.bodyMedium),
+                      ),
+                      const SizedBox(height: AppConstants.spaceSm),
+                    ],
+                    Text(
                       section.spokenContent,
                       style: textTheme.bodyLarge,
                     ),
-                  ),
-                  if (_audioNote != null) ...[
+                  ] else if (!_isPlaying && _audioNote != null && !_isCompleted) ...[
                     const SizedBox(height: AppConstants.spaceXs),
-                    Semantics(
-                      // Avoid announcing "Playing narration..." over Drishti TTS.
-                      liveRegion: !_isPlaying,
-                      child: Text(_audioNote!, style: textTheme.bodyMedium),
-                    ),
+                    Text(_audioNote!, style: textTheme.bodyMedium),
                   ],
+
+                  const SizedBox(height: AppConstants.spaceSm),
+                  // Compact Pause / Resume / Replay controls (no prominent Play Audio).
+                  Wrap(
+                    spacing: AppConstants.spaceSm,
+                    runSpacing: AppConstants.spaceXs,
+                    children: [
+                      if (_isPlaying) ...[
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            setState(() => _isPaused = true);
+                            await DrishtiScope.of(context)
+                                .audioController
+                                .pause();
+                          },
+                          icon: const ExcludeSemantics(
+                            child: Icon(Icons.pause, size: 20),
+                          ),
+                          label: const Text('Pause'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            setState(() {
+                              _isPaused = false;
+                              _isCompleted = false;
+                              _audioNote = 'Stopped';
+                            });
+                            await DrishtiScope.of(context)
+                                .audioController
+                                .stop(onlyIfMode: 'listen');
+                          },
+                          icon: const ExcludeSemantics(
+                            child: Icon(Icons.stop, size: 20),
+                          ),
+                          label: const Text('Stop'),
+                        ),
+                      ] else if (_isPaused) ...[
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final ctrl =
+                                DrishtiScope.of(context).audioController;
+                            setState(() {
+                              _isPaused = false;
+                              _isCompleted = false;
+                              _audioNote = null;
+                            });
+                            await ctrl.replay();
+                          },
+                          icon: const ExcludeSemantics(
+                            child: Icon(Icons.play_arrow, size: 20),
+                          ),
+                          label: const Text('Resume'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => _playSection(section, force: true),
+                          icon: const ExcludeSemantics(
+                            child: Icon(Icons.replay, size: 20),
+                          ),
+                          label: const Text('Replay'),
+                        ),
+                      ] else ...[
+                        OutlinedButton.icon(
+                          onPressed: () => _playSection(section, force: true),
+                          icon: const ExcludeSemantics(
+                            child: Icon(Icons.replay, size: 20),
+                          ),
+                          label: const Text('Replay'),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: AppConstants.spaceMd),
-          Wrap(
-            spacing: AppConstants.spaceSm,
-            runSpacing: AppConstants.spaceXs,
-            children: [
-              if (_isPlaying) ...[
-                AccessibleButton(
-                  label: 'Pause Audio',
-                  icon: Icons.pause,
-                  semanticHint: 'Pauses lesson narration',
-                  onPressed: () async {
-                    await DrishtiScope.of(context).audioController.pause();
-                    if (!mounted) return;
-                    setState(() {
-                      _isPlaying = false;
-                      _audioNote = 'Audio paused.';
-                    });
-                  },
-                ),
-                AccessibleButton(
-                  label: 'Stop Audio',
-                  icon: Icons.stop,
-                  outlined: true,
-                  semanticHint:
-                      'Stops lesson narration so TalkBack speech is clear',
-                  onPressed: () async {
-                    await DrishtiScope.of(context)
-                        .audioController
-                        .stop(onlyIfMode: 'listen');
-                    if (!mounted) return;
-                    setState(() {
-                      _isPlaying = false;
-                      _audioNote = 'Audio stopped.';
-                    });
-                  },
-                ),
-              ] else
-                AccessibleButton(
-                  label: 'Play Audio',
-                  icon: Icons.play_arrow,
-                  semanticHint: 'Plays spoken lesson narration',
-                  onPressed: () => _playSection(section),
-                ),
-            ],
           ),
           const SizedBox(height: AppConstants.spaceLg),
           Row(

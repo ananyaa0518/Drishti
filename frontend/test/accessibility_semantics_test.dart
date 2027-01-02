@@ -125,7 +125,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel('Playback speed 1.0x'), findsOneWidget);
-      expect(find.bySemanticsLabel('Play Audio'), findsOneWidget);
+      expect(find.bySemanticsLabel('Replay'), findsOneWidget);
       handle.dispose();
     });
 

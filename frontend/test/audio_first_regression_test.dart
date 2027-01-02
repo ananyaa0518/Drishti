@@ -406,14 +406,16 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Pause Audio'), findsOneWidget);
-        expect(find.text('Stop Audio'), findsOneWidget);
+        expect(find.text('Pause'), findsOneWidget);
+        expect(find.text('Stop'), findsOneWidget);
+        expect(find.text('Play Audio'), findsNothing);
+        expect(find.text('The Sun warms liquid water.'), findsNothing);
 
         player.complete();
         await tester.pumpAndSettle();
 
-        expect(find.text('Play Audio'), findsOneWidget);
-        expect(find.text('Audio finished.'), findsOneWidget);
+        expect(find.text('Replay'), findsOneWidget);
+        expect(find.text('Done'), findsOneWidget);
       },
     );
 
