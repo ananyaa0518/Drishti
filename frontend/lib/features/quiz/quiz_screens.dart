@@ -5,11 +5,14 @@ import '../../core/constants/app_constants.dart';
 import '../../core/network/drishti_api_client.dart';
 import '../../data/models/quiz_result.dart';
 import '../../data/repositories/drishti_scope.dart';
+import '../../services/learning_audio_controller.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
+import '../../shared/widgets/narration_managed_content.dart';
 
 /// Quiz flow backed exclusively by FastAPI `/api/lessons/{id}/quiz` and
-/// `/api/quiz-attempts/*`. Zero local scoring or grading exists in Flutter.
+/// `/api/quiz-attempts/*`. Narration is coordinated centrally through
+/// [LearningAudioController].
 class QuizScreen extends StatefulWidget {
   const QuizScreen({super.key, required this.lessonId});
   final String lessonId;
@@ -22,6 +25,7 @@ class _QuizScreenState extends State<QuizScreen> {
   bool _loading = true;
   bool _busy = false;
   String? _errorMessage;
+  String? _audioNote;
   List<QuizQuestion> _questions = const [];
   String? _attemptId;
   int _currentIndex = 0;
@@ -29,11 +33,67 @@ class _QuizScreenState extends State<QuizScreen> {
   String? _feedbackText;
   bool _isCorrectFeedback = false;
   bool _canRetry = false;
+  String? _lastNarratedQuestionId;
+  LearningAudioController? _audioController;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _audioController ??= DrishtiScope.of(context).audioController;
     if (_loading && _errorMessage == null) _load();
+  }
+
+  @override
+  void dispose() {
+    _audioController?.stop(onlyIfMode: 'quiz');
+    super.dispose();
+  }
+
+  Future<void> _narrateQuestion(QuizQuestion question, {bool force = false}) async {
+    if (!mounted) return;
+    final controller = DrishtiScope.of(context);
+    final lang = controller.preferredLanguage;
+    final res = await controller.audioController.playLessonNarration(
+      sourceKey: 'quiz:${widget.lessonId}:${question.id}',
+      spokenText: question.spokenFor(lang),
+      mode: 'quiz',
+      language: lang,
+      speechSpeed: controller.accessibility.speechSpeed,
+      force: force,
+    );
+    if (!mounted || res == null) return;
+    if (res.errorMessage != null || !res.playbackStarted) {
+      setState(() {
+        _audioNote = res.errorMessage ??
+            res.note ??
+            'Audio narration is currently unavailable.';
+      });
+    } else if (_audioNote != null) {
+      setState(() => _audioNote = null);
+    }
+  }
+
+  Future<void> _narrateFeedback(String text, {required String keySuffix}) async {
+    if (!mounted || text.trim().isEmpty) return;
+    final controller = DrishtiScope.of(context);
+    final res = await controller.audioController.playLessonNarration(
+      sourceKey: 'quiz:${widget.lessonId}:feedback:$keySuffix',
+      spokenText: text,
+      mode: 'quiz',
+      language: controller.preferredLanguage,
+      speechSpeed: controller.accessibility.speechSpeed,
+      force: true,
+    );
+    if (!mounted || res == null) return;
+    if (res.errorMessage != null || !res.playbackStarted) {
+      setState(() {
+        _audioNote = res.errorMessage ??
+            res.note ??
+            'Audio feedback is currently unavailable.';
+      });
+    } else if (_audioNote != null) {
+      setState(() => _audioNote = null);
+    }
   }
 
   Future<void> _load() async {
@@ -81,6 +141,8 @@ class _QuizScreenState extends State<QuizScreen> {
         _currentIndex = (attempt['current_index'] as num?)?.toInt() ?? 0;
         _selectedOption = null;
         _feedbackText = null;
+        _audioNote = null;
+        _lastNarratedQuestionId = null;
         _busy = false;
       });
     } on ApiException catch (e) {
@@ -120,8 +182,14 @@ class _QuizScreenState extends State<QuizScreen> {
         return;
       }
 
+      final accessibleFeedback = feedback['accessible_text'] as String?;
+      final spokenFeedback = (feedback['spoken_text'] as String?)?.trim();
+      final narrationText = (spokenFeedback != null && spokenFeedback.isNotEmpty)
+          ? spokenFeedback
+          : (accessibleFeedback ?? '');
+
       setState(() {
-        _feedbackText = feedback['accessible_text'] as String?;
+        _feedbackText = accessibleFeedback;
         _isCorrectFeedback = feedback['is_correct'] as bool? ?? false;
         _canRetry = feedback['can_retry'] as bool? ?? false;
         if (skip) {
@@ -132,6 +200,13 @@ class _QuizScreenState extends State<QuizScreen> {
         }
         _busy = false;
       });
+
+      if (!skip && narrationText.isNotEmpty) {
+        _narrateFeedback(
+          narrationText,
+          keySuffix: '${question.id}:${_isCorrectFeedback ? 'correct' : 'retry'}',
+        );
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -166,6 +241,7 @@ class _QuizScreenState extends State<QuizScreen> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final controller = DrishtiScope.of(context);
 
     if (_loading) {
       return const AccessiblePageScaffold(
@@ -222,6 +298,14 @@ class _QuizScreenState extends State<QuizScreen> {
     final question = _questions[_currentIndex];
     final isLast = _currentIndex + 1 >= _questions.length;
 
+    if (_lastNarratedQuestionId != question.id) {
+      _lastNarratedQuestionId = question.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _narrateQuestion(question, force: false);
+      });
+    }
+
     return AccessiblePageScaffold(
       title: 'Adaptive Audio Quiz',
       body: Column(
@@ -232,13 +316,24 @@ class _QuizScreenState extends State<QuizScreen> {
             value: (_currentIndex + 1) / _questions.length,
           ),
           const SizedBox(height: AppConstants.spaceMd),
-          Semantics(
-            header: true,
-            child: Text(
-              question.accessibleText,
-              style: textTheme.headlineSmall,
+          NarrationManagedContent(
+            controller: controller.audioController,
+            mode: 'quiz',
+            child: Semantics(
+              header: true,
+              child: Text(
+                question.accessibleText,
+                style: textTheme.headlineSmall,
+              ),
             ),
           ),
+          if (_audioNote != null) ...[
+            const SizedBox(height: AppConstants.spaceXs),
+            Semantics(
+              liveRegion: true,
+              child: Text(_audioNote!, style: textTheme.bodyMedium),
+            ),
+          ],
           const SizedBox(height: AppConstants.spaceMd),
           for (final option in question.options) ...[
             AccessibleButton(
@@ -256,8 +351,9 @@ class _QuizScreenState extends State<QuizScreen> {
             const SizedBox(height: AppConstants.spaceSm),
           ],
           if (_feedbackText != null) ...[
-            Semantics(
-              liveRegion: true,
+            NarrationManagedContent(
+              controller: controller.audioController,
+              mode: 'quiz',
               child: Card(
                 child: Padding(
                   padding: const EdgeInsets.all(AppConstants.spaceMd),
@@ -286,6 +382,7 @@ class _QuizScreenState extends State<QuizScreen> {
                           _selectedOption = null;
                           _feedbackText = null;
                           _isCorrectFeedback = false;
+                          _audioNote = null;
                         });
                       }
                     },
@@ -294,11 +391,15 @@ class _QuizScreenState extends State<QuizScreen> {
             AccessibleButton(
               label: 'Retry Question',
               icon: Icons.replay,
-              onPressed: () => setState(() {
-                _selectedOption = null;
-                _feedbackText = null;
-                _canRetry = false;
-              }),
+              onPressed: () {
+                setState(() {
+                  _selectedOption = null;
+                  _feedbackText = null;
+                  _canRetry = false;
+                  _audioNote = null;
+                });
+                _narrateQuestion(question, force: true);
+              },
             ),
             const SizedBox(height: AppConstants.spaceSm),
             AccessibleButton(
@@ -311,7 +412,8 @@ class _QuizScreenState extends State<QuizScreen> {
             AccessibleButton(
               label: 'Submit Answer',
               icon: Icons.check,
-              onPressed: _selectedOption == null || _busy ? null : () => _submit(),
+              onPressed:
+                  _selectedOption == null || _busy ? null : () => _submit(),
             ),
             const SizedBox(height: AppConstants.spaceSm),
             AccessibleButton(
@@ -327,7 +429,7 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 }
 
-class QuizResultScreen extends StatelessWidget {
+class QuizResultScreen extends StatefulWidget {
   const QuizResultScreen({
     super.key,
     required this.lessonId,
@@ -342,6 +444,49 @@ class QuizResultScreen extends StatelessWidget {
   final int skipped;
 
   @override
+  State<QuizResultScreen> createState() => _QuizResultScreenState();
+}
+
+class _QuizResultScreenState extends State<QuizResultScreen> {
+  LearningAudioController? _audioController;
+  bool _autoPlayed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _audioController ??= DrishtiScope.of(context).audioController;
+    if (!_autoPlayed) {
+      _autoPlayed = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _narrateResult();
+      });
+    }
+  }
+
+  Future<void> _narrateResult() async {
+    final controller = DrishtiScope.of(context);
+    final summary = widget.skipped > 0
+        ? 'Quiz complete. You scored ${widget.score} out of ${widget.total}, with ${widget.skipped} skipped.'
+        : 'Quiz complete. You scored ${widget.score} out of ${widget.total}.';
+    await controller.audioController.playLessonNarration(
+      sourceKey:
+          'quiz_result:${widget.lessonId}:${widget.score}:${widget.total}:${widget.skipped}',
+      spokenText: summary,
+      mode: 'quiz_result',
+      language: controller.preferredLanguage,
+      speechSpeed: controller.accessibility.speechSpeed,
+      force: false,
+    );
+  }
+
+  @override
+  void dispose() {
+    _audioController?.stop(onlyIfMode: 'quiz_result');
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return AccessiblePageScaffold(
@@ -349,37 +494,31 @@ class QuizResultScreen extends StatelessWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.emoji_events, size: 72),
+          const ExcludeSemantics(child: Icon(Icons.emoji_events, size: 72)),
           const SizedBox(height: AppConstants.spaceMd),
           Semantics(
             header: true,
             child: Text(
-              'Final Score: $score / $total',
+              'Final Score: ${widget.score} / ${widget.total}',
               style: textTheme.headlineMedium,
               textAlign: TextAlign.center,
             ),
           ),
-          const SizedBox(height: AppConstants.spaceSm),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppConstants.spaceMd),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Total Questions: $total', style: textTheme.bodyLarge),
-                  Text('Correct Answers: $score', style: textTheme.bodyLarge),
-                  Text('Skipped Questions: $skipped', style: textTheme.bodyLarge),
-                ],
-              ),
+          if (widget.skipped > 0) ...[
+            const SizedBox(height: AppConstants.spaceSm),
+            Text(
+              'Skipped Questions: ${widget.skipped}',
+              style: textTheme.bodyLarge,
+              textAlign: TextAlign.center,
             ),
-          ),
+          ],
           const SizedBox(height: AppConstants.spaceLg),
           AccessibleButton(
             label: 'Retry Quiz',
             icon: Icons.replay,
             onPressed: () => context.goNamed(
               'quiz',
-              pathParameters: {'lessonId': lessonId},
+              pathParameters: {'lessonId': widget.lessonId},
             ),
           ),
           const SizedBox(height: AppConstants.spaceSm),
@@ -389,7 +528,7 @@ class QuizResultScreen extends StatelessWidget {
             outlined: true,
             onPressed: () => context.goNamed(
               'lessonIntro',
-              pathParameters: {'lessonId': lessonId},
+              pathParameters: {'lessonId': widget.lessonId},
             ),
           ),
           const SizedBox(height: AppConstants.spaceSm),

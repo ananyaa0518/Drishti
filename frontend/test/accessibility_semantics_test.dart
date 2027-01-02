@@ -125,34 +125,39 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel('Playback speed 1.0x'), findsOneWidget);
-      expect(find.bySemanticsLabel('Request Spoken Audio'), findsOneWidget);
+      expect(find.bySemanticsLabel('Play Audio'), findsOneWidget);
       handle.dispose();
     });
 
-    testWidgets('Read & Touch exposes structured headings and Braille text',
-        (tester) async {
-      final handle = tester.ensureSemantics();
-      final controller = DrishtiController.createApi(
-        baseUrl: 'http://127.0.0.1:8000',
-        httpClient: _createA11yBackend(),
-      );
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
-          child: DrishtiApp(
-            controller: controller,
-            initialLocation: '/lessons/les-water-cycle/read-touch',
+    testWidgets(
+      'Read & Touch hides duplicate Braille card in MVP UI while preserving accessible text',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        final controller = DrishtiController.createApi(
+          baseUrl: 'http://127.0.0.1:8000',
+          httpClient: _createA11yBackend(),
+        );
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+            child: DrishtiApp(
+              controller: controller,
+              initialLocation: '/lessons/les-water-cycle/read-touch',
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Heating and Evaporation'), findsOneWidget);
-      expect(find.text('Braille-Compatible Text'), findsOneWidget);
-      expect(find.text('Optional Tactile Activity'), findsOneWidget);
-      expect(find.text('1. Evaporation: Sun warms water.'), findsOneWidget);
-      handle.dispose();
-    });
+        expect(find.text('Heating and Evaporation'), findsOneWidget);
+        expect(find.text('Braille-Compatible Text'), findsNothing);
+        expect(find.text('Optional Tactile Activity'), findsOneWidget);
+        expect(
+          find.text('Sunlight warms liquid water into vapor.'),
+          findsOneWidget,
+        );
+        handle.dispose();
+      },
+    );
 
     testWidgets('Explore mode exposes accessible prediction & action controls',
         (tester) async {

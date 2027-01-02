@@ -31,15 +31,37 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
   double _playbackSpeed = 1.0;
   LearningAudioController? _audioController;
 
+  void _onAudioStateChanged() {
+    if (!mounted || _audioController == null) return;
+    final playing =
+        _audioController!.isPlaying && _audioController!.activeMode == 'listen';
+    if (_isPlaying != playing) {
+      setState(() {
+        _isPlaying = playing;
+        if (!playing &&
+            _audioNote != null &&
+            _audioNote!.startsWith('Playing')) {
+          _audioNote = 'Audio finished.';
+        }
+      });
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _audioController ??= DrishtiScope.of(context).audioController;
+    final audioCtrl = DrishtiScope.of(context).audioController;
+    if (_audioController != audioCtrl) {
+      _audioController?.removeListener(_onAudioStateChanged);
+      _audioController = audioCtrl;
+      _audioController!.addListener(_onAudioStateChanged);
+    }
     if (_loading && _errorMessage == null) _load();
   }
 
   @override
   void dispose() {
+    _audioController?.removeListener(_onAudioStateChanged);
     _audioController?.stop(onlyIfMode: 'listen');
     super.dispose();
   }
@@ -214,49 +236,49 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
             ),
           ),
           const SizedBox(height: AppConstants.spaceMd),
-          AccessibleButton(
-            label: _isPlaying ? 'Stop Audio' : 'Request Spoken Audio',
-            icon: _isPlaying ? Icons.stop : Icons.volume_up,
-            semanticHint: _isPlaying
-                ? 'Stops lesson narration so TalkBack speech is clear'
-                : 'Requests spoken lesson audio from the backend',
-            onPressed: () async {
-              if (_isPlaying) {
-                await DrishtiScope.of(context)
-                    .audioController
-                    .stop(onlyIfMode: 'listen');
-                if (!mounted) return;
-                setState(() {
-                  _isPlaying = false;
-                  _audioNote = 'Audio stopped.';
-                });
-              } else {
-                await _playSection(section);
-              }
-            },
-          ),
-          const SizedBox(height: AppConstants.spaceMd),
-          Semantics(
-            header: true,
-            child: Text('Playback Speed', style: textTheme.titleMedium),
-          ),
-          const SizedBox(height: AppConstants.spaceXs),
           Wrap(
             spacing: AppConstants.spaceSm,
-            children: [0.75, 1.0, 1.25].map((speed) {
-              final isSelected = (_playbackSpeed - speed).abs() < 0.01;
-              return Semantics(
-                button: true,
-                selected: isSelected,
-                label: 'Playback speed ${speed}x',
-                excludeSemantics: true,
-                child: ChoiceChip(
-                  label: Text('${speed}x'),
-                  selected: isSelected,
-                  onSelected: (_) => setState(() => _playbackSpeed = speed),
+            runSpacing: AppConstants.spaceXs,
+            children: [
+              if (_isPlaying) ...[
+                AccessibleButton(
+                  label: 'Pause Audio',
+                  icon: Icons.pause,
+                  semanticHint: 'Pauses lesson narration',
+                  onPressed: () async {
+                    await DrishtiScope.of(context).audioController.pause();
+                    if (!mounted) return;
+                    setState(() {
+                      _isPlaying = false;
+                      _audioNote = 'Audio paused.';
+                    });
+                  },
                 ),
-              );
-            }).toList(),
+                AccessibleButton(
+                  label: 'Stop Audio',
+                  icon: Icons.stop,
+                  outlined: true,
+                  semanticHint:
+                      'Stops lesson narration so TalkBack speech is clear',
+                  onPressed: () async {
+                    await DrishtiScope.of(context)
+                        .audioController
+                        .stop(onlyIfMode: 'listen');
+                    if (!mounted) return;
+                    setState(() {
+                      _isPlaying = false;
+                      _audioNote = 'Audio stopped.';
+                    });
+                  },
+                ),
+              ] else
+                AccessibleButton(
+                  label: 'Play Audio',
+                  icon: Icons.play_arrow,
+                  semanticHint: 'Plays spoken lesson narration',
+                  onPressed: () => _playSection(section),
+                ),
+            ],
           ),
           const SizedBox(height: AppConstants.spaceLg),
           Row(
@@ -282,6 +304,29 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: AppConstants.spaceMd),
+          Semantics(
+            header: true,
+            child: Text('Playback Speed', style: textTheme.titleMedium),
+          ),
+          const SizedBox(height: AppConstants.spaceXs),
+          Wrap(
+            spacing: AppConstants.spaceSm,
+            children: [0.75, 1.0, 1.25].map((speed) {
+              final isSelected = (_playbackSpeed - speed).abs() < 0.01;
+              return Semantics(
+                button: true,
+                selected: isSelected,
+                label: 'Playback speed ${speed}x',
+                excludeSemantics: true,
+                child: ChoiceChip(
+                  label: Text('${speed}x'),
+                  selected: isSelected,
+                  onSelected: (_) => setState(() => _playbackSpeed = speed),
+                ),
+              );
+            }).toList(),
           ),
           const SizedBox(height: AppConstants.spaceMd),
           AccessibleButton(
@@ -331,6 +376,7 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
   bool _loading = true;
   bool _busy = false;
   String? _errorMessage;
+  String? _audioNote;
   LearningAudioController? _audioController;
 
   @override
@@ -470,14 +516,14 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
     );
   }
 
-  void _narrateExploreText({
+  Future<void> _narrateExploreText({
     required String sourceKey,
     required String text,
     bool force = false,
-  }) {
+  }) async {
     if (!mounted || text.trim().isEmpty) return;
     final controller = DrishtiScope.of(context);
-    controller.audioController.playLessonNarration(
+    final res = await controller.audioController.playLessonNarration(
       sourceKey: sourceKey,
       spokenText: text,
       mode: 'explore',
@@ -485,6 +531,16 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
       speechSpeed: controller.accessibility.speechSpeed,
       force: force,
     );
+    if (!mounted || res == null) return;
+    if (res.errorMessage != null || !res.playbackStarted) {
+      setState(() {
+        _audioNote = res.errorMessage ??
+            res.note ??
+            'Audio narration is currently unavailable. You can read the text below.';
+      });
+    } else if (_audioNote != null) {
+      setState(() => _audioNote = null);
+    }
   }
 
   @override
@@ -584,6 +640,13 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
                 padding: const EdgeInsets.all(AppConstants.spaceSm),
                 child: Text(_errorMessage!, style: textTheme.bodyMedium),
               ),
+            ),
+            const SizedBox(height: AppConstants.spaceSm),
+          ],
+          if (_audioNote != null) ...[
+            Semantics(
+              liveRegion: true,
+              child: Text(_audioNote!, style: textTheme.bodyMedium),
             ),
             const SizedBox(height: AppConstants.spaceSm),
           ],
@@ -729,6 +792,7 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
   String? _sessionId;
   bool _loading = true;
   String? _errorMessage;
+  String? _audioNote;
   int _sectionIndex = 0;
   LearningAudioController? _audioController;
 
@@ -745,13 +809,13 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
     super.dispose();
   }
 
-  void _narrateSection(LessonSection section, {bool force = false}) {
+  Future<void> _narrateSection(LessonSection section, {bool force = false}) async {
     if (!mounted) return;
     final controller = DrishtiScope.of(context);
     final text = section.spokenContent.trim().isNotEmpty
         ? section.spokenContent
         : section.accessibleText;
-    controller.audioController.playLessonNarration(
+    final res = await controller.audioController.playLessonNarration(
       sourceKey: 'read_touch:${widget.lessonId}:${section.id}',
       spokenText: text,
       mode: 'read_touch',
@@ -759,6 +823,16 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
       speechSpeed: controller.accessibility.speechSpeed,
       force: force,
     );
+    if (!mounted || res == null) return;
+    if (res.errorMessage != null || !res.playbackStarted) {
+      setState(() {
+        _audioNote = res.errorMessage ??
+            res.note ??
+            'Audio narration is currently unavailable. You can read the text below.';
+      });
+    } else if (_audioNote != null) {
+      setState(() => _audioNote = null);
+    }
   }
 
   Future<void> _load() async {
@@ -864,26 +938,13 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
               ),
             ),
           ),
-          const SizedBox(height: AppConstants.spaceMd),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppConstants.spaceMd),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Braille-Compatible Text',
-                      style: textTheme.titleMedium,
-                    ),
-                  ),
-                  const SizedBox(height: AppConstants.spaceXs),
-                  Text(section.brailleText, style: textTheme.bodyLarge),
-                ],
-              ),
+          if (_audioNote != null) ...[
+            const SizedBox(height: AppConstants.spaceSm),
+            Semantics(
+              liveRegion: true,
+              child: Text(_audioNote!, style: textTheme.bodyMedium),
             ),
-          ),
+          ],
           if (section.tactileActivity != null) ...[
             const SizedBox(height: AppConstants.spaceMd),
             Card(
