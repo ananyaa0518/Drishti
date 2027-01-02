@@ -376,29 +376,6 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
             ],
           ),
           const SizedBox(height: AppConstants.spaceMd),
-          Semantics(
-            header: true,
-            child: Text('Playback Speed', style: textTheme.titleMedium),
-          ),
-          const SizedBox(height: AppConstants.spaceXs),
-          Wrap(
-            spacing: AppConstants.spaceSm,
-            children: [0.75, 1.0, 1.25].map((speed) {
-              final isSelected = (_playbackSpeed - speed).abs() < 0.01;
-              return Semantics(
-                button: true,
-                selected: isSelected,
-                label: 'Playback speed ${speed}x',
-                excludeSemantics: true,
-                child: ChoiceChip(
-                  label: Text('${speed}x'),
-                  selected: isSelected,
-                  onSelected: (_) => setState(() => _playbackSpeed = speed),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: AppConstants.spaceMd),
           AccessibleButton(
             label: 'Ask AI Tutor',
             icon: Icons.record_voice_over,

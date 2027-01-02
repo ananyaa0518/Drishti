@@ -7,13 +7,13 @@ import '../../data/repositories/drishti_scope.dart';
 import '../../services/learning_audio_controller.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
-import '../../shared/widgets/narration_managed_content.dart';
+import 'widgets/lesson_intro_card.dart';
 
-/// Simplified audio-first Lesson Introduction shared across all four lessons.
+/// Simplified card-based Lesson Introduction shared across all four lessons.
 ///
-/// Underlying lesson data (`learningObjectives`, `tactilePromptAccessible`,
-/// `estimatedMinutes`, `spokenText`, `accessibleText`) remains intact in the
-/// model and API responses for the AI Tutor and future V2 features.
+/// Auto-narrates `lesson.spokenText` once via [LearningAudioController] while
+/// keeping the visible UI focused on the reusable [LessonIntroCard] and the
+/// prominent [Start Learning] action.
 class LessonIntroScreen extends StatefulWidget {
   const LessonIntroScreen({super.key, required this.lessonId});
 
@@ -26,55 +26,33 @@ class LessonIntroScreen extends StatefulWidget {
 class _LessonIntroScreenState extends State<LessonIntroScreen> {
   LearningAudioController? _audioController;
   Future<Lesson?>? _lessonFuture;
-  bool _isPlaying = false;
-  bool _isPaused = false;
   bool _audioFailed = false;
   String? _audioNote;
   String? _autoPlayedLessonId;
-
-  void _onAudioStateChanged() {
-    if (!mounted || _audioController == null) return;
-    final playing =
-        _audioController!.isPlaying && _audioController!.activeMode == 'intro';
-    if (_isPlaying != playing) {
-      setState(() => _isPlaying = playing);
-    }
-  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final controller = DrishtiScope.of(context);
-    final audioCtrl = controller.audioController;
-    if (_audioController != audioCtrl) {
-      _audioController?.removeListener(_onAudioStateChanged);
-      _audioController = audioCtrl;
-      _audioController!.addListener(_onAudioStateChanged);
-    }
+    _audioController = controller.audioController;
     _lessonFuture ??=
         controller.curriculumRepository.getLessonById(widget.lessonId);
   }
 
-  Future<void> _playIntro(Lesson lesson, {required bool force}) async {
+  Future<void> _playIntro(Lesson lesson) async {
     if (!mounted) return;
     final controller = DrishtiScope.of(context);
-    setState(() {
-      _isPaused = false;
-      _audioFailed = false;
-      _audioNote = null;
-    });
     final res = await controller.audioController.playLessonNarration(
       sourceKey: 'intro:${lesson.id}',
       spokenText: lesson.spokenText,
       mode: 'intro',
       language: controller.preferredLanguage,
       speechSpeed: controller.accessibility.speechSpeed,
-      force: force,
+      force: false,
     );
     if (!mounted || res == null) return;
     if (res.errorMessage != null || !res.playbackStarted) {
       setState(() {
-        _isPlaying = false;
         _audioFailed = true;
         _audioNote = res.errorMessage ??
             res.note ??
@@ -85,7 +63,6 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
 
   @override
   void dispose() {
-    _audioController?.removeListener(_onAudioStateChanged);
     _audioController?.stop(onlyIfMode: 'intro');
     super.dispose();
   }
@@ -118,86 +95,27 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
             _autoPlayedLessonId = lesson.id;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
-              _playIntro(lesson, force: false);
+              _playIntro(lesson);
             });
           }
 
-          final textTheme = Theme.of(context).textTheme;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(
-                header: true,
-                child: Text(lesson.title, style: textTheme.headlineMedium),
-              ),
-              const SizedBox(height: AppConstants.spaceXs),
-              Text(lesson.classLevel, style: textTheme.titleMedium),
-              const SizedBox(height: AppConstants.spaceMd),
-              NarrationManagedContent(
-                controller: controller.audioController,
-                mode: 'intro',
-                child: Text(lesson.description, style: textTheme.bodyLarge),
+              LessonIntroCard(
+                title: lesson.title,
+                classLevel: lesson.classLevel,
               ),
               if (_audioFailed && _audioNote != null) ...[
                 const SizedBox(height: AppConstants.spaceSm),
                 Semantics(
                   liveRegion: true,
-                  child: Text(_audioNote!, style: textTheme.bodyMedium),
+                  child: Text(
+                    _audioNote!,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
                 ),
               ],
-              const SizedBox(height: AppConstants.spaceMd),
-              // Compact inline welcome audio controls (no heading or card wrapper).
-              Wrap(
-                spacing: AppConstants.spaceSm,
-                runSpacing: AppConstants.spaceXs,
-                children: [
-                  if (_isPlaying) ...[
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        setState(() => _isPaused = true);
-                        await _audioController?.pause();
-                      },
-                      icon: const ExcludeSemantics(
-                        child: Icon(Icons.pause, size: 20),
-                      ),
-                      label: const Text('Pause'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => _playIntro(lesson, force: true),
-                      icon: const ExcludeSemantics(
-                        child: Icon(Icons.replay, size: 20),
-                      ),
-                      label: const Text('Replay'),
-                    ),
-                  ] else if (_isPaused) ...[
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        setState(() => _isPaused = false);
-                        await _audioController?.replay();
-                      },
-                      icon: const ExcludeSemantics(
-                        child: Icon(Icons.play_arrow, size: 20),
-                      ),
-                      label: const Text('Resume'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => _playIntro(lesson, force: true),
-                      icon: const ExcludeSemantics(
-                        child: Icon(Icons.replay, size: 20),
-                      ),
-                      label: const Text('Replay'),
-                    ),
-                  ] else ...[
-                    OutlinedButton.icon(
-                      onPressed: () => _playIntro(lesson, force: true),
-                      icon: const ExcludeSemantics(
-                        child: Icon(Icons.replay, size: 20),
-                      ),
-                      label: const Text('Replay'),
-                    ),
-                  ],
-                ],
-              ),
               const SizedBox(height: AppConstants.spaceLg),
               AccessibleButton(
                 label: 'Start Learning',

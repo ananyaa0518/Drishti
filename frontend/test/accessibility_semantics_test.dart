@@ -109,7 +109,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('Listen mode exposes playback speed semantics without errors',
+    testWidgets('Listen mode exposes navigation and replay semantics without speed chips',
         (tester) async {
       final handle = tester.ensureSemantics();
       final controller = DrishtiController.createApi(
@@ -124,7 +124,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.bySemanticsLabel('Playback speed 1.0x'), findsOneWidget);
+      expect(find.bySemanticsLabel('Playback speed 1.0x'), findsNothing);
       expect(find.bySemanticsLabel('Replay'), findsOneWidget);
       handle.dispose();
     });

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:drishti/app/app.dart';
 import 'package:drishti/data/repositories/drishti_scope.dart';
+import 'package:drishti/features/lessons/widgets/lesson_intro_card.dart';
 import 'package:drishti/services/audio_recorder_service.dart';
 import 'package:drishti/services/audio_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -293,10 +294,10 @@ void main() {
         expect(synthesized, contains(sec2['spoken_text'] as String));
         expect(find.text(sec2['title'] as String), findsOneWidget);
 
-        // Speed controls remain available
-        expect(find.text('0.75x'), findsOneWidget);
-        expect(find.text('1.0x'), findsOneWidget);
-        expect(find.text('1.25x'), findsOneWidget);
+        // Speed chips removed from learning screens
+        expect(find.text('0.75x'), findsNothing);
+        expect(find.text('1.0x'), findsNothing);
+        expect(find.text('1.25x'), findsNothing);
       },
     );
   }
@@ -331,7 +332,7 @@ void main() {
     final lessonId = entry.key;
     final lesson = entry.value;
     testWidgets(
-      'Simplified LessonIntro works for $lessonId without duration/extra cards',
+      'Simplified LessonIntro card works for $lessonId without description or Replay',
       (tester) async {
         final synthesized = <String>[];
         final player = _LessonTestPlayer();
@@ -350,8 +351,11 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.byType(LessonIntroCard), findsOneWidget);
         expect(find.text(lesson['title'] as String), findsOneWidget);
         expect(find.text(lesson['class_level'] as String), findsOneWidget);
+        expect(find.text(lesson['description'] as String), findsNothing);
+        expect(find.text('Replay'), findsNothing);
         expect(find.text('Start Learning'), findsOneWidget);
         expect(find.textContaining('minutes'), findsNothing);
         expect(find.text('What You Will Learn'), findsNothing);
@@ -359,18 +363,14 @@ void main() {
         expect(find.text('Lesson Welcome Audio'), findsNothing);
         expect(synthesized, contains(lesson['spoken_text'] as String));
 
-        // Pause -> Resume -> Complete -> Replay
-        await tester.tap(find.text('Pause'));
-        await tester.pumpAndSettle();
-        expect(find.text('Resume'), findsOneWidget);
-
-        await tester.tap(find.text('Resume'));
-        await tester.pumpAndSettle();
-        expect(find.text('Pause'), findsOneWidget);
-
-        player.complete();
-        await tester.pumpAndSettle();
-        expect(find.text('Replay'), findsOneWidget);
+        // Start Learning is outside LessonIntroCard
+        expect(
+          find.descendant(
+            of: find.byType(LessonIntroCard),
+            matching: find.text('Start Learning'),
+          ),
+          findsNothing,
+        );
       },
     );
   }
