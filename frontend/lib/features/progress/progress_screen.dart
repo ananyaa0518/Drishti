@@ -200,7 +200,6 @@ class ProgressScreen extends StatelessWidget {
                       ),
                       subtitle: Text(
                         'Status: ${item.isCompleted ? 'Completed' : 'In Progress'}'
-                        ' • Progress: ${(item.progressPercentage * 100).round()}%'
                         '${item.quizCompleted ? ' • Quiz done' : ''}',
                       ),
                     ),
@@ -229,6 +228,7 @@ class ProgressScreen extends StatelessWidget {
                         label:
                             '${result.lessonTitle} (${result.score}/${result.totalQuestions})',
                         value: result.accuracy,
+                        showPercentage: false,
                       ),
                     ),
                   ),
@@ -270,6 +270,7 @@ class _SubjectProgressCard extends StatelessWidget {
         child: DrishtiProgressIndicator(
           label: '${subject.name} ($completed of ${subjectLessons.length})',
           value: ratio,
+          showPercentage: false,
         ),
       ),
     );

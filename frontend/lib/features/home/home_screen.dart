@@ -189,6 +189,7 @@ class HomeScreen extends StatelessWidget {
                             label:
                                 '$completedCount of $totalLessonsEstimate lessons completed',
                             value: progressRatio,
+                            showPercentage: false,
                           ),
                           const SizedBox(height: AppConstants.spaceSm),
                           AccessibleButton(

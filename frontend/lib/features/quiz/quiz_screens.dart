@@ -34,6 +34,7 @@ class _QuizScreenState extends State<QuizScreen> {
   bool _isCorrectFeedback = false;
   bool _canRetry = false;
   String? _lastNarratedQuestionId;
+  bool _introSpoken = false;
   LearningAudioController? _audioController;
 
   @override
@@ -49,13 +50,21 @@ class _QuizScreenState extends State<QuizScreen> {
     super.dispose();
   }
 
-  Future<void> _narrateQuestion(QuizQuestion question, {bool force = false}) async {
+  Future<void> _narrateQuestion(
+    QuizQuestion question, {
+    bool force = false,
+    bool includeIntro = false,
+  }) async {
     if (!mounted) return;
     final controller = DrishtiScope.of(context);
     final lang = controller.preferredLanguage;
+    final baseText = question.spokenFor(lang);
+    final spokenText = includeIntro
+        ? 'Let us begin the quiz. $baseText'
+        : baseText;
     final res = await controller.audioController.playLessonNarration(
       sourceKey: 'quiz:${widget.lessonId}:${question.id}',
-      spokenText: question.spokenFor(lang),
+      spokenText: spokenText,
       mode: 'quiz',
       language: lang,
       speechSpeed: controller.accessibility.speechSpeed,
@@ -102,30 +111,17 @@ class _QuizScreenState extends State<QuizScreen> {
       _errorMessage = null;
     });
     try {
-      final questions = await DrishtiScope.of(context)
-          .quizRepository
+      final controller = DrishtiScope.of(context);
+      final questions = await controller.quizRepository
           .getQuestionsForLesson(widget.lessonId);
       if (!mounted) return;
-      setState(() {
-        _questions = questions;
-        _loading = false;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _errorMessage = e.message;
-        _loading = false;
-      });
-    }
-  }
-
-  Future<void> _startQuiz() async {
-    setState(() {
-      _busy = true;
-      _errorMessage = null;
-    });
-    try {
-      final controller = DrishtiScope.of(context);
+      if (questions.isEmpty) {
+        setState(() {
+          _questions = questions;
+          _loading = false;
+        });
+        return;
+      }
       final sessionId = await controller.ensureSession(
         lessonId: widget.lessonId,
         learningMode: 'listen',
@@ -137,19 +133,21 @@ class _QuizScreenState extends State<QuizScreen> {
       );
       if (!mounted) return;
       setState(() {
+        _questions = questions;
         _attemptId = attempt['id'] as String?;
         _currentIndex = (attempt['current_index'] as num?)?.toInt() ?? 0;
         _selectedOption = null;
         _feedbackText = null;
         _audioNote = null;
         _lastNarratedQuestionId = null;
-        _busy = false;
+        _introSpoken = false;
+        _loading = false;
       });
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
         _errorMessage = e.message;
-        _busy = false;
+        _loading = false;
       });
     }
   }
@@ -269,28 +267,10 @@ class _QuizScreenState extends State<QuizScreen> {
 
     if (_attemptId == null) {
       return AccessiblePageScaffold(
-        title: 'Quiz Introduction',
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                '${_questions.length} Questions',
-                style: textTheme.headlineMedium,
-              ),
-            ),
-            const SizedBox(height: AppConstants.spaceMd),
-            if (_errorMessage != null) ...[
-              ErrorState(message: _errorMessage!, onRetry: _startQuiz),
-              const SizedBox(height: AppConstants.spaceMd),
-            ],
-            AccessibleButton(
-              label: 'Start Quiz',
-              icon: Icons.play_arrow,
-              onPressed: _busy ? null : _startQuiz,
-            ),
-          ],
+        title: 'Adaptive Audio Quiz',
+        body: ErrorState(
+          message: _errorMessage ?? 'Could not start the quiz.',
+          onRetry: _load,
         ),
       );
     }
@@ -300,9 +280,11 @@ class _QuizScreenState extends State<QuizScreen> {
 
     if (_lastNarratedQuestionId != question.id) {
       _lastNarratedQuestionId = question.id;
+      final includeIntro = !_introSpoken && _currentIndex == 0;
+      _introSpoken = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        _narrateQuestion(question, force: false);
+        _narrateQuestion(question, force: false, includeIntro: includeIntro);
       });
     }
 
@@ -326,6 +308,15 @@ class _QuizScreenState extends State<QuizScreen> {
                 question.accessibleText,
                 style: textTheme.headlineSmall,
               ),
+            ),
+          ),
+          const SizedBox(height: AppConstants.spaceXs),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => _narrateQuestion(question, force: true),
+              icon: const ExcludeSemantics(child: Icon(Icons.replay, size: 20)),
+              label: const Text('Replay Question'),
             ),
           ),
           if (_audioNote != null) ...[

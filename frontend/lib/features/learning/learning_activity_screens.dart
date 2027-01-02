@@ -447,17 +447,36 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
   bool _busy = false;
   String? _errorMessage;
   String? _audioNote;
+  bool _isPlaying = false;
+  bool _isPaused = false;
+  String? _lastExploreKey;
+  String? _lastExploreText;
   LearningAudioController? _audioController;
+
+  void _onAudioStateChanged() {
+    if (!mounted || _audioController == null) return;
+    final playing = _audioController!.isPlaying &&
+        _audioController!.activeMode == 'explore';
+    if (_isPlaying != playing) {
+      setState(() => _isPlaying = playing);
+    }
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _audioController ??= DrishtiScope.of(context).audioController;
+    final audioCtrl = DrishtiScope.of(context).audioController;
+    if (_audioController != audioCtrl) {
+      _audioController?.removeListener(_onAudioStateChanged);
+      _audioController = audioCtrl;
+      _audioController!.addListener(_onAudioStateChanged);
+    }
     if (_loading && _errorMessage == null) _load();
   }
 
   @override
   void dispose() {
+    _audioController?.removeListener(_onAudioStateChanged);
     _audioController?.stop(onlyIfMode: 'explore');
     super.dispose();
   }
@@ -592,6 +611,11 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
     bool force = false,
   }) async {
     if (!mounted || text.trim().isEmpty) return;
+    _lastExploreKey = sourceKey;
+    _lastExploreText = text;
+    if (_isPaused) {
+      setState(() => _isPaused = false);
+    }
     final controller = DrishtiScope.of(context);
     final res = await controller.audioController.playLessonNarration(
       sourceKey: sourceKey,
@@ -737,6 +761,49 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
               style: textTheme.bodyLarge,
             ),
           ),
+          const SizedBox(height: AppConstants.spaceSm),
+          Wrap(
+            spacing: AppConstants.spaceSm,
+            runSpacing: AppConstants.spaceXs,
+            children: [
+              if (_isPlaying)
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    setState(() => _isPaused = true);
+                    await _audioController?.pause();
+                  },
+                  icon: const ExcludeSemantics(
+                    child: Icon(Icons.pause, size: 20),
+                  ),
+                  label: const Text('Pause'),
+                )
+              else if (_isPaused)
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    setState(() => _isPaused = false);
+                    await _audioController?.replay();
+                  },
+                  icon: const ExcludeSemantics(
+                    child: Icon(Icons.play_arrow, size: 20),
+                  ),
+                  label: const Text('Resume'),
+                ),
+              OutlinedButton.icon(
+                onPressed: _lastExploreText == null
+                    ? null
+                    : () => _narrateExploreText(
+                          sourceKey: _lastExploreKey ??
+                              'explore:${widget.lessonId}:replay',
+                          text: _lastExploreText!,
+                          force: true,
+                        ),
+                icon: const ExcludeSemantics(
+                  child: Icon(Icons.replay, size: 20),
+                ),
+                label: const Text('Replay'),
+              ),
+            ],
+          ),
           const SizedBox(height: AppConstants.spaceMd),
           Text('Predict', style: textTheme.titleMedium),
           const SizedBox(height: AppConstants.spaceXs),
@@ -864,18 +931,35 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
   bool _loading = true;
   String? _errorMessage;
   String? _audioNote;
+  bool _isPlaying = false;
+  bool _isPaused = false;
   int _sectionIndex = 0;
   LearningAudioController? _audioController;
+
+  void _onAudioStateChanged() {
+    if (!mounted || _audioController == null) return;
+    final playing = _audioController!.isPlaying &&
+        _audioController!.activeMode == 'read_touch';
+    if (_isPlaying != playing) {
+      setState(() => _isPlaying = playing);
+    }
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _audioController ??= DrishtiScope.of(context).audioController;
+    final audioCtrl = DrishtiScope.of(context).audioController;
+    if (_audioController != audioCtrl) {
+      _audioController?.removeListener(_onAudioStateChanged);
+      _audioController = audioCtrl;
+      _audioController!.addListener(_onAudioStateChanged);
+    }
     if (_loading && _errorMessage == null) _load();
   }
 
   @override
   void dispose() {
+    _audioController?.removeListener(_onAudioStateChanged);
     _audioController?.stop(onlyIfMode: 'read_touch');
     super.dispose();
   }
@@ -1017,6 +1101,42 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
               child: Text(_audioNote!, style: textTheme.bodyMedium),
             ),
           ],
+          const SizedBox(height: AppConstants.spaceSm),
+          Wrap(
+            spacing: AppConstants.spaceSm,
+            runSpacing: AppConstants.spaceXs,
+            children: [
+              if (_isPlaying)
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    setState(() => _isPaused = true);
+                    await _audioController?.pause();
+                  },
+                  icon: const ExcludeSemantics(
+                    child: Icon(Icons.pause, size: 20),
+                  ),
+                  label: const Text('Pause'),
+                )
+              else if (_isPaused)
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    setState(() => _isPaused = false);
+                    await _audioController?.replay();
+                  },
+                  icon: const ExcludeSemantics(
+                    child: Icon(Icons.play_arrow, size: 20),
+                  ),
+                  label: const Text('Resume'),
+                ),
+              OutlinedButton.icon(
+                onPressed: () => _narrateSection(section, force: true),
+                icon: const ExcludeSemantics(
+                  child: Icon(Icons.replay, size: 20),
+                ),
+                label: const Text('Replay'),
+              ),
+            ],
+          ),
           if (section.tactileActivity != null) ...[
             const SizedBox(height: AppConstants.spaceMd),
             Card(

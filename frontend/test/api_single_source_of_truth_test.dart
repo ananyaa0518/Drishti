@@ -420,9 +420,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Start Quiz'));
-      await tester.pumpAndSettle();
-
       await tester.tap(find.text('Evaporates'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Submit Answer'));

@@ -677,58 +677,7 @@ class _TutorScreenState extends State<TutorScreen> {
             ),
           ],
 
-          if (_history.isNotEmpty) ...[
-            const SizedBox(height: AppConstants.spaceMd),
-            Text(
-              'Recent Conversation',
-              style: textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppConstants.spaceXs),
-
-            for (final msg in (_history.length > 6
-                ? _history.sublist(_history.length - 6)
-                : _history))
-              Padding(
-                padding: const EdgeInsets.only(
-                  bottom: AppConstants.spaceXs,
-                ),
-                child: Text(
-                  '${msg['sender'] == 'child' ? 'You' : 'Tutor'}: ${msg['accessible_text']}',
-                  style: textTheme.bodyMedium,
-                ),
-              ),
-          ],
-
           const SizedBox(height: AppConstants.spaceMd),
-
-          if (_suggestions.isNotEmpty) ...[
-            Text(
-              'Suggested Questions',
-              style: textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppConstants.spaceXs),
-
-            for (final q in _suggestions) ...[
-              AccessibleButton(
-                label: q,
-                icon: Icons.help_outline,
-                outlined: true,
-                onPressed:
-                    _state == TutorInteractionState.processing
-                        ? null
-                        : () => _submitQuestion(q),
-              ),
-              const SizedBox(height: AppConstants.spaceXs),
-            ],
-          ],
-
-          const SizedBox(height: AppConstants.spaceMd),
-
-          Text(
-            'Type Your Question',
-            style: textTheme.titleMedium,
-          ),
-          const SizedBox(height: AppConstants.spaceXs),
 
           TextField(
             controller: _questionController,
@@ -749,6 +698,52 @@ class _TutorScreenState extends State<TutorScreen> {
                 ? null
                 : () => _submitQuestion(_questionController.text),
           ),
+
+          if (_suggestions.isNotEmpty) ...[
+            const SizedBox(height: AppConstants.spaceMd),
+            Text(
+              'Suggested Questions',
+              style: textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppConstants.spaceXs),
+
+            for (final q in _suggestions) ...[
+              AccessibleButton(
+                label: q,
+                icon: Icons.help_outline,
+                outlined: true,
+                onPressed:
+                    _state == TutorInteractionState.processing
+                        ? null
+                        : () => _submitQuestion(q),
+              ),
+              const SizedBox(height: AppConstants.spaceXs),
+            ],
+          ],
+
+          if (_history.isNotEmpty) ...[
+            const SizedBox(height: AppConstants.spaceMd),
+            ExpansionTile(
+              title: const Text('Recent Conversation'),
+              children: [
+                for (final msg in (_history.length > 6
+                    ? _history.sublist(_history.length - 6)
+                    : _history))
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: AppConstants.spaceXs,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${msg['sender'] == 'child' ? 'You' : 'Tutor'}: ${msg['accessible_text']}',
+                        style: textTheme.bodyMedium,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

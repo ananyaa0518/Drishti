@@ -485,13 +485,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Start Quiz'));
-        await tester.pumpAndSettle();
-
         expect(
           synthesized,
-          contains('What happens when the Sun heats water?'),
+          contains(
+            'Let us begin the quiz. What happens when the Sun heats water?',
+          ),
         );
+        expect(find.text('Replay Question'), findsOneWidget);
         expect(find.bySemanticsLabel('Evaporation'), findsOneWidget);
         expect(find.bySemanticsLabel('Freezing'), findsOneWidget);
 
