@@ -314,6 +314,7 @@ class _QuizScreenState extends State<QuizScreen> {
           DrishtiProgressIndicator(
             label: 'Question ${_currentIndex + 1} of ${_questions.length}',
             value: (_currentIndex + 1) / _questions.length,
+            showPercentage: false,
           ),
           const SizedBox(height: AppConstants.spaceMd),
           NarrationManagedContent(

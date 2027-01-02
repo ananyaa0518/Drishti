@@ -9,8 +9,11 @@ import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
 import '../../shared/widgets/narration_managed_content.dart';
 
-/// F3 Lesson Introduction: title, explanation, learning objectives, duration,
-/// centralized auto-played welcome audio, optional tactile prep, and Start CTA.
+/// Simplified audio-first Lesson Introduction shared across all four lessons.
+///
+/// Underlying lesson data (`learningObjectives`, `tactilePromptAccessible`,
+/// `estimatedMinutes`, `spokenText`, `accessibleText`) remains intact in the
+/// model and API responses for the AI Tutor and future V2 features.
 class LessonIntroScreen extends StatefulWidget {
   const LessonIntroScreen({super.key, required this.lessonId});
 
@@ -24,6 +27,9 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
   LearningAudioController? _audioController;
   Future<Lesson?>? _lessonFuture;
   bool _isPlaying = false;
+  bool _isPaused = false;
+  bool _audioFailed = false;
+  String? _audioNote;
   String? _autoPlayedLessonId;
 
   void _onAudioStateChanged() {
@@ -52,7 +58,12 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
   Future<void> _playIntro(Lesson lesson, {required bool force}) async {
     if (!mounted) return;
     final controller = DrishtiScope.of(context);
-    await controller.audioController.playLessonNarration(
+    setState(() {
+      _isPaused = false;
+      _audioFailed = false;
+      _audioNote = null;
+    });
+    final res = await controller.audioController.playLessonNarration(
       sourceKey: 'intro:${lesson.id}',
       spokenText: lesson.spokenText,
       mode: 'intro',
@@ -60,6 +71,16 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
       speechSpeed: controller.accessibility.speechSpeed,
       force: force,
     );
+    if (!mounted || res == null) return;
+    if (res.errorMessage != null || !res.playbackStarted) {
+      setState(() {
+        _isPlaying = false;
+        _audioFailed = true;
+        _audioNote = res.errorMessage ??
+            res.note ??
+            'Audio narration is currently unavailable.';
+      });
+    }
   }
 
   @override
@@ -110,116 +131,76 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
                 child: Text(lesson.title, style: textTheme.headlineMedium),
               ),
               const SizedBox(height: AppConstants.spaceXs),
-              MergeSemantics(
-                child: Wrap(
-                  spacing: AppConstants.spaceSm,
-                  runSpacing: AppConstants.spaceXs,
-                  children: [
-                    Chip(
-                      avatar: const ExcludeSemantics(
-                        child: Icon(Icons.schedule, size: 16),
-                      ),
-                      label: Text('${lesson.estimatedMinutes} minutes'),
-                    ),
-                    Chip(
-                      avatar: const ExcludeSemantics(
-                        child: Icon(Icons.school, size: 16),
-                      ),
-                      label: Text(lesson.classLevel),
-                    ),
-                  ],
-                ),
-              ),
+              Text(lesson.classLevel, style: textTheme.titleMedium),
               const SizedBox(height: AppConstants.spaceMd),
               NarrationManagedContent(
                 controller: controller.audioController,
                 mode: 'intro',
                 child: Text(lesson.description, style: textTheme.bodyLarge),
               ),
+              if (_audioFailed && _audioNote != null) ...[
+                const SizedBox(height: AppConstants.spaceSm),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(_audioNote!, style: textTheme.bodyMedium),
+                ),
+              ],
               const SizedBox(height: AppConstants.spaceMd),
-              AudioPlayer(
-                title: 'Lesson Welcome Audio',
-                isPlaying: _isPlaying,
-                accessibleSummary: lesson.spokenText,
-                onTogglePlay: () {
-                  if (_isPlaying) {
-                    _audioController?.stop(onlyIfMode: 'intro');
-                  } else {
-                    _playIntro(lesson, force: true);
-                  }
-                },
-                onRepeat: () => _playIntro(lesson, force: true),
+              // Compact inline welcome audio controls (no heading or card wrapper).
+              Wrap(
+                spacing: AppConstants.spaceSm,
+                runSpacing: AppConstants.spaceXs,
+                children: [
+                  if (_isPlaying) ...[
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        setState(() => _isPaused = true);
+                        await _audioController?.pause();
+                      },
+                      icon: const ExcludeSemantics(
+                        child: Icon(Icons.pause, size: 20),
+                      ),
+                      label: const Text('Pause'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _playIntro(lesson, force: true),
+                      icon: const ExcludeSemantics(
+                        child: Icon(Icons.replay, size: 20),
+                      ),
+                      label: const Text('Replay'),
+                    ),
+                  ] else if (_isPaused) ...[
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        setState(() => _isPaused = false);
+                        await _audioController?.replay();
+                      },
+                      icon: const ExcludeSemantics(
+                        child: Icon(Icons.play_arrow, size: 20),
+                      ),
+                      label: const Text('Resume'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _playIntro(lesson, force: true),
+                      icon: const ExcludeSemantics(
+                        child: Icon(Icons.replay, size: 20),
+                      ),
+                      label: const Text('Replay'),
+                    ),
+                  ] else ...[
+                    OutlinedButton.icon(
+                      onPressed: () => _playIntro(lesson, force: true),
+                      icon: const ExcludeSemantics(
+                        child: Icon(Icons.replay, size: 20),
+                      ),
+                      label: const Text('Replay'),
+                    ),
+                  ],
+                ],
               ),
-              if (lesson.learningObjectives.isNotEmpty) ...[
-                const SizedBox(height: AppConstants.spaceMd),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppConstants.spaceMd),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            'What You Will Learn',
-                            style: textTheme.titleLarge,
-                          ),
-                        ),
-                        const SizedBox(height: AppConstants.spaceSm),
-                        for (final obj in lesson.learningObjectives)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppConstants.spaceXs,
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(Icons.check_circle_outline, size: 20),
-                                const SizedBox(width: AppConstants.spaceSm),
-                                Expanded(
-                                  child: Text(obj, style: textTheme.bodyLarge),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-              if (lesson.tactilePromptAccessible != null) ...[
-                const SizedBox(height: AppConstants.spaceMd),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppConstants.spaceMd),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.touch_app, size: 22),
-                            const SizedBox(width: AppConstants.spaceSm),
-                            Expanded(
-                              child: Text(
-                                'Optional Tactile Preparation',
-                                style: textTheme.titleMedium,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppConstants.spaceXs),
-                        Text(
-                          lesson.tactilePromptAccessible!,
-                          style: textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
               const SizedBox(height: AppConstants.spaceLg),
               AccessibleButton(
-                label: 'Start Lesson',
+                label: 'Start Learning',
                 icon: Icons.play_arrow,
                 semanticHint:
                     'Starts ${lesson.title} and opens learning mode selection',
@@ -244,16 +225,6 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
                     );
                   }
                 },
-              ),
-              const SizedBox(height: AppConstants.spaceSm),
-              AccessibleButton(
-                label: 'Go to Quiz',
-                icon: Icons.quiz,
-                outlined: true,
-                onPressed: () => context.pushNamed(
-                  'quiz',
-                  pathParameters: {'lessonId': lesson.id},
-                ),
               ),
             ],
           );

@@ -216,6 +216,7 @@ class _ListenModeScreenState extends State<ListenModeScreen> {
           DrishtiProgressIndicator(
             label: 'Section ${_sectionIndex + 1} of ${sections.length}',
             value: (_sectionIndex + 1) / sections.length,
+            showPercentage: false,
           ),
           const SizedBox(height: AppConstants.spaceMd),
           Semantics(
@@ -701,6 +702,7 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
           DrishtiProgressIndicator(
             label: 'Stage $stageOrder of $totalStages',
             value: stageOrder / totalStages,
+            showPercentage: false,
           ),
           const SizedBox(height: AppConstants.spaceMd),
           if (_errorMessage != null) ...[
@@ -987,6 +989,7 @@ class _ReadTouchModeScreenState extends State<ReadTouchModeScreen> {
           DrishtiProgressIndicator(
             label: 'Section ${_sectionIndex + 1} of ${sections.length}',
             value: (_sectionIndex + 1) / sections.length,
+            showPercentage: false,
           ),
           const SizedBox(height: AppConstants.spaceMd),
           Semantics(

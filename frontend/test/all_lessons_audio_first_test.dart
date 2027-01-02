@@ -326,4 +326,75 @@ void main() {
       expect(find.text('Replay'), findsOneWidget);
     },
   );
+
+  for (final entry in _fourLessons.entries) {
+    final lessonId = entry.key;
+    final lesson = entry.value;
+    testWidgets(
+      'Simplified LessonIntro works for $lessonId without duration/extra cards',
+      (tester) async {
+        final synthesized = <String>[];
+        final player = _LessonTestPlayer();
+        final controller = DrishtiController.createApi(
+          baseUrl: 'http://127.0.0.1:8000',
+          httpClient: _createAllLessonsBackend(synthesizedTexts: synthesized),
+          audioPlayer: player,
+          recorderService: _NoopRecorder(),
+        );
+
+        await tester.pumpWidget(
+          DrishtiApp(
+            controller: controller,
+            initialLocation: '/lessons/$lessonId/intro',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(lesson['title'] as String), findsOneWidget);
+        expect(find.text(lesson['class_level'] as String), findsOneWidget);
+        expect(find.text('Start Learning'), findsOneWidget);
+        expect(find.textContaining('minutes'), findsNothing);
+        expect(find.text('What You Will Learn'), findsNothing);
+        expect(find.text('Optional Tactile Preparation'), findsNothing);
+        expect(find.text('Lesson Welcome Audio'), findsNothing);
+        expect(synthesized, contains(lesson['spoken_text'] as String));
+
+        // Pause -> Resume -> Complete -> Replay
+        await tester.tap(find.text('Pause'));
+        await tester.pumpAndSettle();
+        expect(find.text('Resume'), findsOneWidget);
+
+        await tester.tap(find.text('Resume'));
+        await tester.pumpAndSettle();
+        expect(find.text('Pause'), findsOneWidget);
+
+        player.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Replay'), findsOneWidget);
+      },
+    );
+  }
+
+  testWidgets(
+    'Listen Mode hides percentage progress label while keeping section count',
+    (tester) async {
+      final controller = DrishtiController.createApi(
+        baseUrl: 'http://127.0.0.1:8000',
+        httpClient: _createAllLessonsBackend(),
+        audioPlayer: _LessonTestPlayer(),
+        recorderService: _NoopRecorder(),
+      );
+
+      await tester.pumpWidget(
+        DrishtiApp(
+          controller: controller,
+          initialLocation: '/lessons/les-water-cycle/listen',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Section 1 of 2'), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+    },
+  );
 }
