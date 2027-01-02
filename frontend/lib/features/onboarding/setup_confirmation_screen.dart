@@ -99,7 +99,7 @@ class _SetupConfirmationScreenState extends State<SetupConfirmationScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.check_circle, size: 64),
+          const ExcludeSemantics(child: Icon(Icons.check_circle, size: 64)),
           const SizedBox(height: AppConstants.spaceSm),
           Semantics(
             header: true,

@@ -7,6 +7,7 @@ import '../../data/repositories/drishti_scope.dart';
 import '../../services/learning_audio_controller.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
+import '../../shared/widgets/narration_managed_content.dart';
 
 /// F3 Lesson Introduction: title, explanation, learning objectives, duration,
 /// centralized auto-played welcome audio, optional tactile prep, and Start CTA.
@@ -109,22 +110,32 @@ class _LessonIntroScreenState extends State<LessonIntroScreen> {
                 child: Text(lesson.title, style: textTheme.headlineMedium),
               ),
               const SizedBox(height: AppConstants.spaceXs),
-              Wrap(
-                spacing: AppConstants.spaceSm,
-                runSpacing: AppConstants.spaceXs,
-                children: [
-                  Chip(
-                    avatar: const Icon(Icons.schedule, size: 16),
-                    label: Text('${lesson.estimatedMinutes} minutes'),
-                  ),
-                  Chip(
-                    avatar: const Icon(Icons.school, size: 16),
-                    label: Text(lesson.classLevel),
-                  ),
-                ],
+              MergeSemantics(
+                child: Wrap(
+                  spacing: AppConstants.spaceSm,
+                  runSpacing: AppConstants.spaceXs,
+                  children: [
+                    Chip(
+                      avatar: const ExcludeSemantics(
+                        child: Icon(Icons.schedule, size: 16),
+                      ),
+                      label: Text('${lesson.estimatedMinutes} minutes'),
+                    ),
+                    Chip(
+                      avatar: const ExcludeSemantics(
+                        child: Icon(Icons.school, size: 16),
+                      ),
+                      label: Text(lesson.classLevel),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: AppConstants.spaceMd),
-              Text(lesson.description, style: textTheme.bodyLarge),
+              NarrationManagedContent(
+                controller: controller.audioController,
+                mode: 'intro',
+                child: Text(lesson.description, style: textTheme.bodyLarge),
+              ),
               const SizedBox(height: AppConstants.spaceMd),
               AudioPlayer(
                 title: 'Lesson Welcome Audio',

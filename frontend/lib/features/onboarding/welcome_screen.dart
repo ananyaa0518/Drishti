@@ -6,6 +6,7 @@ import '../../data/repositories/drishti_scope.dart';
 import '../../services/learning_audio_controller.dart';
 import '../../shared/components/components.dart';
 import '../../shared/widgets/accessible_page_scaffold.dart';
+import '../../shared/widgets/narration_managed_content.dart';
 
 /// Screen 1 of F2 Onboarding: Friendly Welcome screen with centralized
 /// auto-narration through [LearningAudioController].
@@ -84,9 +85,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         children: [
           const SizedBox(height: AppConstants.spaceMd),
           Center(
-            child: Semantics(
-              image: true,
-              label: 'Drishti logo',
+            child: ExcludeSemantics(
               child: CircleAvatar(
                 radius: 44,
                 backgroundColor: scheme.primaryContainer,
@@ -105,10 +104,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             ),
           ),
           const SizedBox(height: AppConstants.spaceSm),
-          Text(
-            strings.welcomeDescription,
-            style: textTheme.bodyLarge,
-            textAlign: TextAlign.center,
+          NarrationManagedContent(
+            controller: controller.audioController,
+            mode: 'welcome',
+            child: Text(
+              strings.welcomeDescription,
+              style: textTheme.bodyLarge,
+              textAlign: TextAlign.center,
+            ),
           ),
           const SizedBox(height: AppConstants.spaceLg),
           AudioPlayer(

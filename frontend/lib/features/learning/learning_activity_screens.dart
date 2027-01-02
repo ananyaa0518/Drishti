@@ -667,7 +667,7 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
             ),
           ),
           const SizedBox(height: AppConstants.spaceMd),
-          Text('Step 1: Make a Prediction', style: textTheme.titleMedium),
+          Text('Predict', style: textTheme.titleMedium),
           const SizedBox(height: AppConstants.spaceXs),
           for (final pred in predictions) ...[
             AccessibleButton(
@@ -702,7 +702,7 @@ class _ExploreModeScreenState extends State<ExploreModeScreen> {
             ),
             const SizedBox(height: AppConstants.spaceMd),
           ],
-          Text('Step 2: Try It', style: textTheme.titleMedium),
+          Text('Try It', style: textTheme.titleMedium),
           const SizedBox(height: AppConstants.spaceXs),
           AccessibleButton(
             label: stage['action_label'] as String? ?? 'Perform Action',

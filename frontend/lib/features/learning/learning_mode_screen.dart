@@ -67,10 +67,6 @@ class LearningModeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: AppConstants.spaceXs),
               ],
-              Text(
-                'Choose how you would like to learn. You can switch modes anytime without losing your place.',
-                style: textTheme.bodyLarge,
-              ),
               if (checkpoint != null) ...[
                 const SizedBox(height: AppConstants.spaceMd),
                 Card(
@@ -115,8 +111,7 @@ class LearningModeScreen extends StatelessWidget {
               const SizedBox(height: AppConstants.spaceLg),
               _ModeCard(
                 title: 'Listen',
-                description:
-                    'Step-by-step spoken narration with play, pause, replay, and speed controls.',
+                description: 'Spoken story with pause and speed controls.',
                 icon: Icons.headphones,
                 onTap: () => context.pushNamed(
                   'listen',
@@ -126,8 +121,7 @@ class LearningModeScreen extends StatelessWidget {
               const SizedBox(height: AppConstants.spaceMd),
               _ModeCard(
                 title: 'Explore',
-                description:
-                    'Interactive learning activity where you predict outcomes and explore stages.',
+                description: 'Predict outcomes and try each stage.',
                 icon: Icons.explore,
                 onTap: () => context.pushNamed(
                   'explore',
@@ -137,8 +131,7 @@ class LearningModeScreen extends StatelessWidget {
               const SizedBox(height: AppConstants.spaceMd),
               _ModeCard(
                 title: 'Read & Touch',
-                description:
-                    'Structured accessible sections, Braille-compatible text, and optional tactile tips.',
+                description: 'Structured text and optional tactile tips.',
                 icon: Icons.touch_app,
                 onTap: () => context.pushNamed(
                   'readTouch',

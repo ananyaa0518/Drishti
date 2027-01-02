@@ -75,9 +75,7 @@ class LessonListScreen extends StatelessWidget {
                   header: true,
                   child: Text(subject.name, style: textTheme.headlineMedium),
                 ),
-                const SizedBox(height: AppConstants.spaceXs),
-                Text(subject.description, style: textTheme.bodyLarge),
-                const SizedBox(height: AppConstants.spaceLg),
+                const SizedBox(height: AppConstants.spaceMd),
               ],
               for (final lesson in lessons) ...[
                 LessonCard(

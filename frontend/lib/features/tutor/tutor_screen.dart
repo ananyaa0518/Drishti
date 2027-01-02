@@ -580,7 +580,7 @@ class _TutorScreenState extends State<TutorScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_lastQuestion != null)
+                    if (_lastQuestion != null && _lastQuestion != _transcript)
                       Text(
                         'You asked: $_lastQuestion',
                         style: textTheme.titleMedium,

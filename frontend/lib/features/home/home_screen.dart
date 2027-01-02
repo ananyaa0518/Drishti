@@ -38,13 +38,6 @@ class HomeScreen extends StatelessWidget {
             header: true,
             child: Text(strings.greeting(name), style: textTheme.headlineMedium),
           ),
-          const SizedBox(height: AppConstants.spaceXs),
-          Text(
-            strings.isHindi
-                ? 'आज आप क्या सीखना चाहते हैं?'
-                : 'Ready to learn something exciting today?',
-            style: textTheme.bodyLarge,
-          ),
           const SizedBox(height: AppConstants.spaceLg),
 
           // Continue Learning + Progress Summary
@@ -84,26 +77,23 @@ class HomeScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.auto_stories, size: 24),
-                                const SizedBox(width: AppConstants.spaceSm),
-                                Expanded(
-                                  child: Text(
-                                    strings.isHindi
-                                        ? 'अपना पहला पाठ शुरू करें!'
-                                        : 'Start Your First Lesson!',
-                                    style: textTheme.titleLarge,
+                            MergeSemantics(
+                              child: Row(
+                                children: [
+                                  const ExcludeSemantics(
+                                    child: Icon(Icons.auto_stories, size: 24),
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppConstants.spaceXs),
-                            Text(
-                              strings.isHindi
-                                  ? 'अपनी पसंद का विषय चुनें और आवाज के साथ सीखना शुरू करें।'
-                                  : 'Choose a subject below to begin your first voice-guided lesson.',
-                              style: textTheme.bodyMedium,
+                                  const SizedBox(width: AppConstants.spaceSm),
+                                  Expanded(
+                                    child: Text(
+                                      strings.isHindi
+                                          ? 'अपना पहला पाठ शुरू करें!'
+                                          : 'Start Your First Lesson!',
+                                      style: textTheme.titleLarge,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                             const SizedBox(height: AppConstants.spaceMd),
                             AccessibleButton(
@@ -122,27 +112,40 @@ class HomeScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  latest.isCompleted
-                                      ? Icons.check_circle
-                                      : Icons.timelapse,
-                                  size: 24,
-                                ),
-                                const SizedBox(width: AppConstants.spaceSm),
-                                Expanded(
-                                  child: Text(
-                                    latest.lessonTitle,
-                                    style: textTheme.titleLarge,
+                            MergeSemantics(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      ExcludeSemantics(
+                                        child: Icon(
+                                          latest.isCompleted
+                                              ? Icons.check_circle
+                                              : Icons.timelapse,
+                                          size: 24,
+                                        ),
+                                      ),
+                                      const SizedBox(
+                                        width: AppConstants.spaceSm,
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          latest.lessonTitle,
+                                          style: textTheme.titleLarge,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppConstants.spaceXs),
-                            Text(
-                              'Status: ${latest.isCompleted ? 'Completed' : 'In Progress'}',
-                              style: textTheme.bodyMedium,
+                                  const SizedBox(height: AppConstants.spaceXs),
+                                  Text(
+                                    latest.isCompleted
+                                        ? 'Completed'
+                                        : 'In Progress',
+                                    style: textTheme.bodyMedium,
+                                  ),
+                                ],
+                              ),
                             ),
                             const SizedBox(height: AppConstants.spaceMd),
                             AccessibleButton(

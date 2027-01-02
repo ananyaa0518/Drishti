@@ -31,13 +31,13 @@ class AccessibilitySetupScreen extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.info_outline, size: 24),
+                  const ExcludeSemantics(child: Icon(Icons.info_outline, size: 24)),
                   const SizedBox(width: AppConstants.spaceSm),
                   Expanded(
                     child: Text(
                       strings.isHindi
-                          ? 'TalkBack Android सिस्टम सेटिंग्स द्वारा नियंत्रित होता है। दृष्टि इसे स्वयं चालू या बंद नहीं कर सकता।'
-                          : 'TalkBack is controlled in Android system settings. Drishti optimizes layouts for screen readers but cannot turn TalkBack on or off.',
+                          ? 'TalkBack Android सेटिंग्स से नियंत्रित होता है।'
+                          : 'TalkBack is controlled in Android settings.',
                       style: textTheme.bodyMedium,
                     ),
                   ),
@@ -52,11 +52,6 @@ class AccessibilitySetupScreen extends StatelessWidget {
                   ? 'स्क्रीन-रीडर अनुकूल लेआउट'
                   : 'Screen-Reader Preference',
             ),
-            subtitle: Text(
-              strings.isHindi
-                  ? 'TalkBack उपयोग के लिए सरल लेबल और फोकस क्रम'
-                  : 'Prefer clear labels and predictable focus order',
-            ),
             value: settings.screenReaderPreferred,
             onChanged: (v) => controller.updateAccessibility(
               settings.copyWith(screenReaderPreferred: v),
@@ -65,11 +60,6 @@ class AccessibilitySetupScreen extends StatelessWidget {
           SwitchListTile(
             title: Text(
               strings.isHindi ? 'बोलकर प्रतिक्रिया (TTS)' : 'Speech Feedback',
-            ),
-            subtitle: Text(
-              strings.isHindi
-                  ? 'पाठ और संकेतों को जोर से पढ़ें'
-                  : 'Speak lesson prompts and feedback aloud',
             ),
             value: settings.speechFeedbackEnabled,
             onChanged: (v) => controller.updateAccessibility(
@@ -122,11 +112,6 @@ class AccessibilitySetupScreen extends StatelessWidget {
             title: Text(
               strings.isHindi ? 'ऑडियो संकेत (Earcons)' : 'Audio Feedback',
             ),
-            subtitle: Text(
-              strings.isHindi
-                  ? 'सही उत्तर और नेविगेशन के लिए हल्की ध्वनियाँ'
-                  : 'Play gentle earcons for navigation and answers',
-            ),
             value: settings.audioEnabled,
             onChanged: (v) => controller.updateAccessibility(
               settings.copyWith(audioEnabled: v),
@@ -137,11 +122,6 @@ class AccessibilitySetupScreen extends StatelessWidget {
               strings.isHindi
                   ? 'ब्रेल-अनुकूल सामग्री'
                   : 'Braille-Compatible Content',
-            ),
-            subtitle: Text(
-              strings.isHindi
-                  ? 'स्पष्ट और संरचित पाठ प्राथमिकता'
-                  : 'Prefer structured text formatted for Braille reading',
             ),
             value: settings.brailleEnabled,
             onChanged: (v) => controller.updateAccessibility(
@@ -161,11 +141,6 @@ class AccessibilitySetupScreen extends StatelessWidget {
                   ? 'रिफ्रेशेबल ब्रेल डिस्प्ले'
                   : 'Refreshable Braille Display',
             ),
-            subtitle: Text(
-              strings.isHindi
-                  ? 'संगत OS और डिवाइस क्षमताओं पर निर्भर करता है'
-                  : 'Relies on compatible OS and connected device capabilities',
-            ),
             value: settings.refreshableBrailleDisplay,
             onChanged: (v) => controller.updateAccessibility(
               settings.copyWith(
@@ -184,11 +159,6 @@ class AccessibilitySetupScreen extends StatelessWidget {
               strings.isHindi
                   ? 'हाई-कंट्रास्ट डार्क थीम'
                   : 'High-Contrast Dark Theme',
-            ),
-            subtitle: Text(
-              strings.isHindi
-                  ? 'कम दृष्टि के लिए स्पष्ट कंट्रास्ट'
-                  : 'Strong contrast colors for low-vision legibility',
             ),
             value: settings.highContrastEnabled,
             onChanged: (v) => controller.updateAccessibility(
