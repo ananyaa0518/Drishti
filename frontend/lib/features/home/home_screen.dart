@@ -247,14 +247,6 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: AppConstants.spaceSm),
                   ],
-                  AccessibleButton(
-                    label: strings.isHindi
-                        ? 'सभी विषय देखें'
-                        : 'Browse All Subjects',
-                    icon: Icons.school,
-                    outlined: true,
-                    onPressed: () => context.pushNamed('subjects'),
-                  ),
                 ],
               );
             },
@@ -266,13 +258,6 @@ class HomeScreen extends StatelessWidget {
             icon: Icons.record_voice_over,
             outlined: true,
             onPressed: () => context.pushNamed('tutor'),
-          ),
-          const SizedBox(height: AppConstants.spaceSm),
-          AccessibleButton(
-            label: strings.settingsTitle,
-            icon: Icons.accessibility_new,
-            outlined: true,
-            onPressed: () => context.pushNamed('settings'),
           ),
         ],
       ),

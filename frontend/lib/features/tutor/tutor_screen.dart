@@ -34,10 +34,8 @@ class _TutorScreenState extends State<TutorScreen> {
   List<Map<String, dynamic>> _history = const [];
 
   String? _transcript;
-  String? _sttProvider;
   String? _lastQuestion;
   TutorReply? _lastReply;
-  String? _tutorProvider;
   String? _audioStatus;
 
   bool _audioPlaying = false;
@@ -224,9 +222,6 @@ class _TutorScreenState extends State<TutorScreen> {
       final transcript =
           (transcriptMap['transcript'] as String? ?? '').trim();
 
-      final sttProvider =
-          transcriptMap['provider'] as String? ?? 'unknown';
-
       final needsRetry =
           result['needs_retry'] as bool? ?? false;
 
@@ -238,7 +233,6 @@ class _TutorScreenState extends State<TutorScreen> {
       setState(() {
         _transcript =
             transcript.isEmpty ? null : transcript;
-        _sttProvider = sttProvider;
       });
 
       // Handle unclear or empty speech.
@@ -276,9 +270,6 @@ class _TutorScreenState extends State<TutorScreen> {
         matched: replyMap['matched'] as bool? ?? false,
       );
 
-      final tutorProvider =
-          replyMap['provider'] as String? ?? 'unknown';
-
       // Extract the audio returned by the same backend request.
       final audioMap =
           result['audio'] as Map<String, dynamic>?;
@@ -302,7 +293,6 @@ class _TutorScreenState extends State<TutorScreen> {
       setState(() {
         _lastQuestion = transcript;
         _lastReply = reply;
-        _tutorProvider = tutorProvider;
         _state = TutorInteractionState.responding;
       });
 
@@ -415,16 +405,12 @@ class _TutorScreenState extends State<TutorScreen> {
         matched: replyMap['matched'] as bool? ?? false,
       );
 
-      final provider =
-          replyMap['provider'] as String? ?? 'unknown';
-
       if (!mounted) return;
 
       _questionController.clear();
 
       setState(() {
         _lastReply = reply;
-        _tutorProvider = provider;
         _state = TutorInteractionState.responding;
         _audioLoading = true;
         _audioStatus = 'Generating audio...';
@@ -569,7 +555,7 @@ class _TutorScreenState extends State<TutorScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(AppConstants.spaceSm),
                 child: Text(
-                  'Transcript (${_sttProvider ?? 'stt'}): $_transcript',
+                  'You said: $_transcript',
                   style: textTheme.bodyMedium,
                 ),
               ),
@@ -613,14 +599,6 @@ class _TutorScreenState extends State<TutorScreen> {
                         style: textTheme.bodyLarge,
                       ),
                     ),
-
-                    if (_tutorProvider != null) ...[
-                      const SizedBox(height: AppConstants.spaceXs),
-                      Text(
-                        'Provider: $_tutorProvider',
-                        style: textTheme.bodyMedium,
-                      ),
-                    ],
 
                     if (_audioLoading) ...[
                       const SizedBox(height: AppConstants.spaceXs),
@@ -702,12 +680,14 @@ class _TutorScreenState extends State<TutorScreen> {
           if (_history.isNotEmpty) ...[
             const SizedBox(height: AppConstants.spaceMd),
             Text(
-              'Conversation History',
+              'Recent Conversation',
               style: textTheme.titleMedium,
             ),
             const SizedBox(height: AppConstants.spaceXs),
 
-            for (final msg in _history)
+            for (final msg in (_history.length > 6
+                ? _history.sublist(_history.length - 6)
+                : _history))
               Padding(
                 padding: const EdgeInsets.only(
                   bottom: AppConstants.spaceXs,
@@ -768,21 +748,6 @@ class _TutorScreenState extends State<TutorScreen> {
             onPressed: _state == TutorInteractionState.processing
                 ? null
                 : () => _submitQuestion(_questionController.text),
-          ),
-
-          const SizedBox(height: AppConstants.spaceLg),
-
-          AccessibleButton(
-            label: 'Close Tutor',
-            icon: Icons.close,
-            outlined: true,
-            onPressed: () {
-              if (context.canPop()) {
-                context.pop();
-              } else {
-                context.goNamed('home');
-              }
-            },
           ),
         ],
       ),

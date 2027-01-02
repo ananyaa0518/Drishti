@@ -381,7 +381,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Heavy drops fall as rain.'), findsOneWidget);
-      expect(find.text('Provider: mock'), findsOneWidget);
+      expect(find.text('Provider: mock'), findsNothing);
     });
 
     testWidgets('Tutor shows error and preserves input when FastAPI is down',
